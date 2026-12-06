@@ -1,0 +1,13 @@
+﻿__pycache__/
+*.pyc
+.venv/
+.env
+*.db
+*.sqlite
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+node_modules/
+keys/
+*.pem
