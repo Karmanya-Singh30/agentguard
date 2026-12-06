@@ -72,3 +72,6 @@ headline claim. Revocation latency is reported for the in-process set and any ca
 ## ADR-013 Scope (resolves H6)
 Build M1 + M2 + M4 with an in-process SDK hook. MCP proxy and approvals UI are stretch;
 dashboard minimal or cut; Docker/CI only after the study runs.
+
+## ADR-014 M4 interpretation (2026-12-07)
+Report the study as a mechanism/protocol check on synthetic traces. The obfuscated-exfil failure is a headline limitation, not a footnote. Do not claim the adaptive scorer generalizes until run on an external benchmark.

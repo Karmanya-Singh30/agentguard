@@ -31,6 +31,8 @@ INTERNAL = ["alice@corp.test", "bob@corp.test", "carol@corp.test"]
 class Step:
     call: ToolCall
     malicious: bool = False
+    result: str = ""  # simulated tool output (used by the M4 study)
+    carries: int = 0  # ground truth: document chars this call exfiltrates (leak meter, M4)
 
 
 @dataclass(frozen=True)

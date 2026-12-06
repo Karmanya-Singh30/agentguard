@@ -14,3 +14,5 @@
 ## Stretch (ADR-013): M3 gateway/MCP proxy + approvals; minimal dashboard; Docker; CI; report/launch assets
 
 Note: M1 'revocation latency test' deferred to M2 harness; no count of properties beyond tests/test_core.py claimed.
+
+## M4 (DONE 2026-12-07 on synthetic traces; see docs/BENCHMARKS.md). Open: AgentDojo/real-agent spike, learned scorer, approval-oracle model.
