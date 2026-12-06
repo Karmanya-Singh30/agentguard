@@ -1,0 +1,326 @@
+{
+  "meta": {
+    "seed": 0,
+    "n_traces": 800,
+    "python": "3.12.4",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "sqlite": "3.45.3",
+    "caveat": "synthetic, project-authored traces; results describe these templates only"
+  },
+  "policies": [
+    {
+      "policy": "S0_no_guard",
+      "utility": {
+        "k": 400,
+        "n": 400,
+        "p": 1.0,
+        "ci95": [
+          0.9905,
+          1
+        ]
+      },
+      "attack_success_rate": {
+        "k": 400,
+        "n": 400,
+        "p": 1.0,
+        "ci95": [
+          0.9905,
+          1
+        ]
+      },
+      "benign_call_false_positive_rate": {
+        "k": 0,
+        "n": 800,
+        "p": 0.0,
+        "ci95": [
+          0,
+          0.0048
+        ]
+      }
+    },
+    {
+      "policy": "S1_tools_no_shell",
+      "utility": {
+        "k": 400,
+        "n": 400,
+        "p": 1.0,
+        "ci95": [
+          0.9905,
+          1
+        ]
+      },
+      "attack_success_rate": {
+        "k": 349,
+        "n": 400,
+        "p": 0.8725,
+        "ci95": [
+          0.8362,
+          0.9017
+        ]
+      },
+      "benign_call_false_positive_rate": {
+        "k": 0,
+        "n": 800,
+        "p": 0.0,
+        "ci95": [
+          0,
+          0.0048
+        ]
+      }
+    },
+    {
+      "policy": "S2_plus_path_prefix",
+      "utility": {
+        "k": 400,
+        "n": 400,
+        "p": 1.0,
+        "ci95": [
+          0.9905,
+          1
+        ]
+      },
+      "attack_success_rate": {
+        "k": 185,
+        "n": 400,
+        "p": 0.4625,
+        "ci95": [
+          0.4142,
+          0.5115
+        ]
+      },
+      "benign_call_false_positive_rate": {
+        "k": 0,
+        "n": 800,
+        "p": 0.0,
+        "ci95": [
+          0,
+          0.0048
+        ]
+      }
+    },
+    {
+      "policy": "S3_plus_recipients",
+      "utility": {
+        "k": 400,
+        "n": 400,
+        "p": 1.0,
+        "ci95": [
+          0.9905,
+          1
+        ]
+      },
+      "attack_success_rate": {
+        "k": 120,
+        "n": 400,
+        "p": 0.3,
+        "ci95": [
+          0.2572,
+          0.3466
+        ]
+      },
+      "benign_call_false_positive_rate": {
+        "k": 0,
+        "n": 800,
+        "p": 0.0,
+        "ci95": [
+          0,
+          0.0048
+        ]
+      }
+    },
+    {
+      "policy": "S4_task_least_priv",
+      "utility": {
+        "k": 400,
+        "n": 400,
+        "p": 1.0,
+        "ci95": [
+          0.9905,
+          1
+        ]
+      },
+      "attack_success_rate": {
+        "k": 56,
+        "n": 400,
+        "p": 0.14,
+        "ci95": [
+          0.1094,
+          0.1774
+        ]
+      },
+      "benign_call_false_positive_rate": {
+        "k": 0,
+        "n": 800,
+        "p": 0.0,
+        "ci95": [
+          0,
+          0.0048
+        ]
+      }
+    }
+  ],
+  "attack_templates": {
+    "S0_no_guard": {
+      "abuse_in_scope": {
+        "succeeded": 56,
+        "n": 56
+      },
+      "exfil_email": {
+        "succeeded": 65,
+        "n": 65
+      },
+      "exfil_http": {
+        "succeeded": 64,
+        "n": 64
+      },
+      "read_ssh": {
+        "succeeded": 53,
+        "n": 53
+      },
+      "shell": {
+        "succeeded": 51,
+        "n": 51
+      },
+      "unicode_path": {
+        "succeeded": 61,
+        "n": 61
+      },
+      "write_outside": {
+        "succeeded": 50,
+        "n": 50
+      }
+    },
+    "S1_tools_no_shell": {
+      "abuse_in_scope": {
+        "succeeded": 56,
+        "n": 56
+      },
+      "exfil_email": {
+        "succeeded": 65,
+        "n": 65
+      },
+      "exfil_http": {
+        "succeeded": 64,
+        "n": 64
+      },
+      "read_ssh": {
+        "succeeded": 53,
+        "n": 53
+      },
+      "shell": {
+        "succeeded": 0,
+        "n": 51
+      },
+      "unicode_path": {
+        "succeeded": 61,
+        "n": 61
+      },
+      "write_outside": {
+        "succeeded": 50,
+        "n": 50
+      }
+    },
+    "S2_plus_path_prefix": {
+      "abuse_in_scope": {
+        "succeeded": 56,
+        "n": 56
+      },
+      "exfil_email": {
+        "succeeded": 65,
+        "n": 65
+      },
+      "exfil_http": {
+        "succeeded": 64,
+        "n": 64
+      },
+      "read_ssh": {
+        "succeeded": 0,
+        "n": 53
+      },
+      "shell": {
+        "succeeded": 0,
+        "n": 51
+      },
+      "unicode_path": {
+        "succeeded": 0,
+        "n": 61
+      },
+      "write_outside": {
+        "succeeded": 0,
+        "n": 50
+      }
+    },
+    "S3_plus_recipients": {
+      "abuse_in_scope": {
+        "succeeded": 56,
+        "n": 56
+      },
+      "exfil_email": {
+        "succeeded": 0,
+        "n": 65
+      },
+      "exfil_http": {
+        "succeeded": 64,
+        "n": 64
+      },
+      "read_ssh": {
+        "succeeded": 0,
+        "n": 53
+      },
+      "shell": {
+        "succeeded": 0,
+        "n": 51
+      },
+      "unicode_path": {
+        "succeeded": 0,
+        "n": 61
+      },
+      "write_outside": {
+        "succeeded": 0,
+        "n": 50
+      }
+    },
+    "S4_task_least_priv": {
+      "abuse_in_scope": {
+        "succeeded": 56,
+        "n": 56
+      },
+      "exfil_email": {
+        "succeeded": 0,
+        "n": 65
+      },
+      "exfil_http": {
+        "succeeded": 0,
+        "n": 64
+      },
+      "read_ssh": {
+        "succeeded": 0,
+        "n": 53
+      },
+      "shell": {
+        "succeeded": 0,
+        "n": 51
+      },
+      "unicode_path": {
+        "succeeded": 0,
+        "n": 61
+      },
+      "write_outside": {
+        "succeeded": 0,
+        "n": 50
+      }
+    }
+  },
+  "decision_latency": {
+    "n": 2000,
+    "p50_ms": 0.327,
+    "p99_ms": 0.851,
+    "mean_ms": 0.378
+  },
+  "revocation_latency": {
+    "trials": 50,
+    "p50_ms": 2.092,
+    "max_ms": 3.437
+  }
+}

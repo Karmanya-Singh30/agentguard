@@ -9,7 +9,7 @@
 - [x] property: no scope widening; risk tighten-only
 - [x] pyproject, ruff, pytest green, commit
 
-## M2 Benchmark harness: scripted traces, static-policy sweep, metrics JSON (ADR-012)
+## M2 Benchmark harness (DONE 2026-12-07; see docs/BENCHMARKS.md)
 ## M4 Risk scoring + adaptive-vs-static study (+ optional AgentDojo subset spike)
 ## Stretch (ADR-013): M3 gateway/MCP proxy + approvals; minimal dashboard; Docker; CI; report/launch assets
 

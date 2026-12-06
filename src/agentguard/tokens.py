@@ -44,7 +44,9 @@ class Issuer:
 
 
 def attenuate(token: str, public_key: PublicKey, *, tools: list[str] | None = None,
-              expires: dt.datetime | None = None, arg_prefix: tuple[str, str] | None = None) -> str:
+              expires: dt.datetime | None = None, arg_prefix: tuple[str, str] | None = None,
+              arg_in: tuple[str, list[str]] | None = None,
+              exempt_tools: list[str] | None = None) -> str:
     """Append a block that can only add restrictions (checks)."""
     bis = Biscuit.from_base64(token, public_key)
     blk = BlockBuilder("")
@@ -56,9 +58,21 @@ def attenuate(token: str, public_key: PublicKey, *, tools: list[str] | None = No
             blk = BlockBuilder("check if false;")
     if expires is not None:
         blk.merge(BlockBuilder("check if time($t), $t < {e};", {"e": expires.astimezone(UTC)}))
+    ex = exempt_tools or []
+    ex_src = "".join(f"operation({{x{i}}}) or " for i in range(len(ex)))
+    ex_par = {f"x{i}": t for i, t in enumerate(ex)}
     if arg_prefix is not None:
         k, pre = arg_prefix
-        blk.merge(BlockBuilder("check if arg({k}, $v), $v.starts_with({p});", {"k": k, "p": pre}))
+        blk.merge(BlockBuilder(f"check if {ex_src}arg({{k}}, $v), $v.starts_with({{p}});",
+                               {"k": k, "p": pre, **ex_par}))
+    if arg_in is not None:
+        k, vals = arg_in
+        if vals:
+            alts = " or ".join(f"arg({{k}}, {{v{i}}})" for i in range(len(vals)))
+            params = {"k": k, **{f"v{i}": v for i, v in enumerate(vals)}, **ex_par}
+            blk.merge(BlockBuilder(f"check if {ex_src}{alts};", params))
+        else:
+            blk.merge(BlockBuilder("check if false;"))
     return bis.append(blk).to_base64()
 
 

@@ -47,6 +47,9 @@ class State:
         self.db.execute("create table if not exists revoked(rid text primary key)")
         self.db.execute("create table if not exists counters(rid text primary key, n integer not null)")
 
+    def close(self) -> None:
+        self.db.close()
+
     def revoke(self, rid: str) -> None:
         self.db.execute("insert or ignore into revoked values(?)", (rid,))
 
