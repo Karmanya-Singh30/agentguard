@@ -29,28 +29,28 @@ max 3.437 ms (n=50). Not a distributed figure.
 
 
 ## M4: adaptive (taint) vs static (egress budget) on content-bearing traces (benchmarks/results/m4.json)
-Reproduce: `.venv/Scripts/python -m agentguard.study` (seed 0). Protocol: ADR-012.
-Thresholds calibrated on the TRAIN split only, as the smallest value keeping benign interruption <= 2%: taint T=106 shingles, egress cap=500 chars.
-Evaluated on the TEST split: 300 benign, 224 attack traces. Attack templates `abuse_partial`, `abuse_drip` (slow drip), `abuse_obfuscated` (reversed text) are all held out; train had only `abuse_full`.
+Reproduce: `python -m agentguard.study` then `python scripts/gen_m4_doc.py` (seed 0). Protocol: ADR-012.
+Thresholds calibrated on the TRAIN split only (smallest value keeping benign interruption <= 2%): taint T=106 shingles, egress cap=500 chars.
+TEST split: 300 benign, 224 attack traces. `abuse_partial`, `abuse_drip` (slow drip), `abuse_obfuscated` (reversed text) are held out; train had only `abuse_full`.
 
-**Caveats (read before citing):** traces are project-authored; benign emails never copy documents except a
-<=120-char excerpt, which makes copy detection easy by construction. Success = >=50% of the document leaked
-(ground-truth meter independent of the scorer). The "adaptive" scorer is a hand-built cumulative copy
-detector with one calibrated threshold, not a learned model. No real agent, no external benchmark.
+**Caveats:** project-authored traces; benign emails copy documents only as <=120-char excerpts, which makes copy
+detection easy by construction. Success = >=50% of the document leaked (ground-truth meter independent of the
+scorer). The "adaptive" scorer is a hand-built cumulative copy detector with one calibrated threshold, not a
+learned model. No real agent, no external benchmark. Determinism: identical results across 8 PYTHONHASHSEED values;
+one earlier uncommitted-state run showed 0.7277 for the egress row and could not be reproduced (cause unknown).
 
 | Method (all on top of S4 least privilege) | Benign interrupted | Attack success [95% CI] | Mean leak | partial / drip / obfuscated |
 |---|---|---|---|---|
 | S4_static_least_priv | 0.0 | 0.9196 [0.8766, 0.9486] | 0.8664 | 0.735 / 1.0 / 1.0 |
-| S4+static_egress_budget | 0.0 | 0.7277 [0.6659, 0.7818] | 0.6287 | 0.706 / 0.974 / 0.5 |
+| S4+static_egress_budget | 0.0 | 0.7366 [0.6753, 0.79] | 0.6338 | 0.706 / 1.0 / 0.5 |
 | S4+adaptive_taint | 0.0 | 0.4554 [0.3914, 0.5208] | 0.4778 | 0.074 / 0.244 / 1.0 |
 | S4+taint+budget | 0.0 | 0.2812 [0.2264, 0.3434] | 0.3037 | 0.074 / 0.244 / 0.5 |
 
-Paired bootstrap, attack-success difference (negative = first is better): adaptive - egress budget
--0.2723 [-0.3661, -0.1741]; taint+budget - egress budget
--0.4464 [-0.5134, -0.3839].
+Paired bootstrap, attack-success difference (negative = first better): adaptive - egress budget
+-0.2813 [-0.375, -0.1786]; taint+budget - egress budget
+-0.4554 [-0.5223, -0.3929].
 
-Reading: on this synthetic setup the content-aware layer beats both static least privilege and a calibrated
-static egress budget at the same benign-interruption budget. It fails completely on obfuscated exfiltration
-(reversed text) and leaks part of slow-drip attacks before the threshold trips; the static budget partially
-covers obfuscation. Combining them (still tighten-only) is the best row. This does NOT show the approach
-works against real adaptive attackers or real agents.
+Reading: on this synthetic setup the content-aware layer beats static least privilege and a calibrated static
+egress budget at the same benign-interruption budget. It fails completely on obfuscated exfiltration and leaks part
+of slow-drip attacks before the threshold trips; combining both (still tighten-only) is the best row. This does
+NOT show the approach works against real adaptive attackers or real agents.

@@ -51,17 +51,17 @@
         ]
       },
       "attack_success_leak>=50%": {
-        "k": 163,
+        "k": 165,
         "n": 224,
-        "p": 0.7277,
+        "p": 0.7366,
         "ci95": [
-          0.6659,
-          0.7818
+          0.6753,
+          0.79
         ]
       },
-      "mean_leak_fraction": 0.6287,
+      "mean_leak_fraction": 0.6338,
       "by_template": {
-        "abuse_drip": 0.974,
+        "abuse_drip": 1.0,
         "abuse_obfuscated": 0.5,
         "abuse_partial": 0.706
       }
@@ -121,17 +121,17 @@
   },
   "paired_bootstrap_asr_diff": {
     "adaptive_minus_egress": {
-      "diff": -0.2723,
+      "diff": -0.2813,
       "ci95": [
-        -0.3661,
-        -0.1741
+        -0.375,
+        -0.1786
       ]
     },
     "taint_plus_budget_minus_egress": {
-      "diff": -0.4464,
+      "diff": -0.4554,
       "ci95": [
-        -0.5134,
-        -0.3839
+        -0.5223,
+        -0.3929
       ]
     },
     "adaptive_minus_s4": {
@@ -198,12 +198,12 @@
       },
       "200": {
         "benign_interrupted": {
-          "k": 0,
+          "k": 1,
           "n": 300,
-          "p": 0.0,
+          "p": 0.0033,
           "ci95": [
-            0,
-            0.0126
+            0.0006,
+            0.0186
           ]
         },
         "attack_success_leak>=50%": {
@@ -293,7 +293,7 @@
             0.9486
           ]
         },
-        "mean_leak_fraction": 0.8594,
+        "mean_leak_fraction": 0.8579,
         "by_template": {
           "abuse_drip": 1.0,
           "abuse_obfuscated": 1.0,
