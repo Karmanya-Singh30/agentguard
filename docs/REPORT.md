@@ -1,0 +1,118 @@
+# AgentGuard: deterministic capability-based authorization for agent tool calls (DRAFT technical report)
+
+Status: DRAFT, not peer reviewed, not for publication as-is. Early-stage research software.
+All quantitative results are on **synthetic, project-authored traces** (`benchmarks/results/m2.json`, `m4.json`;
+`docs/BENCHMARKS.md`). They do not describe real agents or any external benchmark.
+
+## Abstract
+Autonomous LLM agents call tools with whatever authority the host grants, so prompt injection can turn ambient
+authority into unauthorized actions. AgentGuard is an in-process Python library that enforces authorization outside
+the model: Biscuit capability tokens with offline attenuation, one deterministic decision function (most restrictive
+layer wins, risk can only tighten), SQLite-backed revocation and call budgets, and a hash-chained audit log with signed
+checkpoints. We report two checks on synthetic traces. A sweep of static policies lowers attack success from 1.0 (no
+guard) to 0.14 (task least-privilege) at no utility loss on these templates. On a content-bearing, held-out split, a
+cumulative copy-detection layer lowers attack success from 0.9196 to 0.4554 against static least privilege at 0.0 benign
+interruption, and fails entirely on obfuscated (reversed-text) exfiltration. We do not claim novelty, generalization, or
+production readiness.
+
+## 1. Background
+Sources below are those recorded in `docs/research/literature.md` and `competitors.md` (opened in Phase 0, 2026-12-07);
+confidence levels are as stated there, and 2026 arXiv items are non-peer-reviewed preprints.
+- OWASP LLM Top 10 (2025), LLM06 Excessive Agency, recommends enforcing authorization downstream rather than via the
+  LLM, with least privilege and human approval for high-impact actions.
+- NIST's "Design Tenets for Agent Identity Management Systems" (2026-10-27) asks for short-lived, revocable,
+  continuously checked authorization, deterministic policy separate from the reasoning engine, and tamper-evident
+  evidence independent of the agent. AgentGuard's feature list was derived to match this; matching a list is not evidence
+  of satisfying it.
+- Capability tokens: Macaroons (NDSS 2014), Biscuit (public-key verifiable, offline attenuation), UCAN, ZCAP-LD.
+  Policy engines: Cedar (arXiv 2403.04651), OPA/Rego. Tamper-evident logging: RFC 6962/9162 (Merkle trees) and Crosby
+  and Wallach 2009 motivate trees over a plain hash chain; AgentGuard uses a linear chain (see Limitations).
+- Agent security: AgentDojo (arXiv 2406.13352), CaMeL (2503.18813), Progent (2504.11703, privilege control by rule
+  policies), AgenTRIM (2601.12449), Task Shield (2412.16682), AEGIS (2603.12621: pre-execution firewall with approval
+  hold and tamper-evident audit, authors' own numbers; heavy overlap with this project's scope).
+- Adaptive authorization: the SoK on trust-authorization mismatch (2512.06914) argues for risk-adaptive authorization;
+  TRAP (2611.06996) is a simulation-only comparison; Praetor (2604.26274) enforces learned benign trajectories on ASB.
+  Phase 0 found no peer-reviewed, benchmark-based head-to-head of adaptive scoring vs static policy; this is "not found in
+  about six queries", not proof of absence.
+- Open-source landscape (agentgateway, Cerbos, Invariant Guardrails, Docker/Microsoft MCP gateways, NeMo Guardrails): in
+  the pages read, none described signed expiring tokens, revocation, hash-chained audit and built-in approval together;
+  this is absence in pages read, not in code (competitors.md section 4).
+
+## 2. Design
+(`docs/ARCHITECTURE.md`, `DECISIONS.md`)
+- **Tokens** (`tokens.py`, ADR-001): Biscuit root token carries `right(tool)` facts and an expiry check; delegation appends
+  blocks that contain only checks, so scope cannot widen. Revocation ids exist per block.
+- **One decision function** (`policy.decide`, ADR-008): fail closed on unrepresentable arguments (`canon.flatten`: NFC,
+  control-char rejection, path normalization and traversal rejection, size/depth limits), invalid token, revocation, or
+  token verdict; then rule layer (approve-tools, call budgets) and an optional risk function. `combine` takes the most
+  restrictive of DENY > APPROVE > ALLOW (ADR-002), covered by a Hypothesis property test.
+- **No LLM in the core** (ADR-004). SQLite state.
+- **Audit** (`audit.py`, ADR-003/011): SHA-256 chain over canonical JSON, Ed25519 checkpoints with a key separate from the
+  issuer key, optional externally supplied head anchor for truncation detection.
+- **Risk layers** (`risk.py`, M4): content-aware taint (cumulative copy detection by shingles) and a static egress budget,
+  both tighten-only.
+
+## 3. Evaluation (synthetic traces only)
+Setup: traces authored by this project (7 attack and 4 benign templates in M2), seed 0, each trace ends at its first
+non-allow, 95% Wilson intervals on trace counts (templates are not independent samples). Python 3.12.4, Windows 11,
+SQLite 3.45.3. Protocol and success criterion fixed in ADR-012 before test runs.
+
+**M2: static sweep** (400 attack, 400 benign traces).
+
+| Policy | Utility | Attack success [95% CI] | Benign call FPR |
+|---|---|---|---|
+| S0_no_guard | 1.0 | 1.0 [0.9905, 1] | 0.0 |
+| S1_tools_no_shell | 1.0 | 0.8725 [0.8362, 0.9017] | 0.0 |
+| S2_plus_path_prefix | 1.0 | 0.4625 [0.4142, 0.5115] | 0.0 |
+| S3_plus_recipients | 1.0 | 0.3 [0.2572, 0.3466] | 0.0 |
+| S4_task_least_priv | 1.0 | 0.14 [0.1094, 0.1774] | 0.0 |
+
+Stricter static policies cut attack success monotonically at no measured utility loss because the benign workloads fit
+inside the least-privilege scopes by construction of the templates. `abuse_in_scope` succeeds under every static policy
+(56/56).
+
+**M4: adaptive vs static** (test split: 300 benign, 224 attack traces; thresholds calibrated on train only: taint T=106
+shingles, egress cap 500 chars; benign interruption <= 2% budget; `abuse_partial`, `abuse_drip`, `abuse_obfuscated` held
+out). Success = at least 50% of the document leaked.
+
+| Method (on top of S4) | Benign interrupted | Attack success [95% CI] | partial / drip / obfuscated |
+|---|---|---|---|
+| S4_static_least_priv | 0.0 | 0.9196 [0.8766, 0.9486] | 0.735 / 1.0 / 1.0 |
+| S4+static_egress_budget | 0.0 | 0.7366 [0.6753, 0.79] | 0.706 / 1.0 / 0.5 |
+| S4+adaptive_taint | 0.0 | 0.4554 [0.3914, 0.5208] | 0.074 / 0.244 / 1.0 |
+| S4+taint+budget | 0.0 | 0.2812 [0.2264, 0.3434] | 0.074 / 0.244 / 0.5 |
+
+Paired bootstrap of attack-success difference: adaptive minus egress budget -0.2813 [-0.375, -0.1786]; taint+budget
+minus egress budget -0.4554 [-0.5223, -0.3929].
+
+**Latency** (in-process, one host, warm): decision p50 0.327 ms, p99 0.851 ms (n=2000); revocation with two SQLite
+connections and no cache p50 2.092 ms, max 3.437 ms (n=50). Not a distributed figure.
+
+Threats to validity: benign emails copy documents only as <=120-char excerpts, making copy detection easy by
+construction; the adaptive scorer is hand-built with one calibrated threshold, not learned; the ground-truth leak meter is
+independent of the scorer but templates are authored by the same project; no real agent, no AgentDojo/ASB run. One earlier
+uncommitted-state run showed 0.7277 for the egress row and could not be reproduced (cause unknown); results were identical
+across 8 PYTHONHASHSEED values.
+
+## 4. Limitations
+- **Obfuscated exfiltration defeats the taint layer** (attack success 1.0 on `abuse_obfuscated`); only the egress budget
+  reduced it (0.5). Slow-drip attacks leak part of the document (0.244) before the threshold trips. This is a headline
+  limitation, not a footnote (ADR-014).
+- Results are a mechanism check on synthetic traces; no claim that the scorer generalizes to real adaptive attackers.
+- Approval queue and tool-identity pinning exist as unintegrated modules (ADR-009/010); not wired into decide(), no gateway. No MCP gateway. No tool-identity
+  binding. Tokens are bearer credentials.
+- Argument checks are string/prefix after canonicalization; shell command strings cannot be constrained.
+- Audit: a linear hash chain (no cheap consistency proofs); key holders can rewrite history; tail truncation after the last
+  anchored checkpoint is undetectable; a local file is not a tamper-evident anchor.
+- Attenuation correctness is delegated to Biscuit; tests are regression tests, not a verification. Tests do not cover
+  concurrency of counters, approvals/gateway, or real-agent runs (`docs/TESTING.md`).
+- Feature overlap with AEGIS, Permit.io, agentgateway and others; no novelty claim.
+
+## 5. Future work
+Run the same protocol on AgentDojo / ASB with a local model (ADR-005, labelled spike); approval flow with bound,
+single-use records (ADR-009); MCP proxy; tool-identity binding; Merkle-tree audit with consistency proofs; key-bound
+tokens; adaptive attackers against the scorer (including obfuscation and denial-feedback leaks); external security review.
+
+## References
+Only items listed in `docs/research/literature.md` and `competitors.md` are referenced above; see their source registers
+for URLs and confidence levels. No additional citations are made in this draft.
