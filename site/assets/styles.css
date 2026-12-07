@@ -191,3 +191,4 @@ h2 { font-size: clamp(1.8rem, 1.2rem + 2.4vw, 3rem); letter-spacing: -0.025em; }
 .mini-chain li { width: 9px; height: 9px; background: var(--muted); border-radius: 1px; }
 .mini-chain li + li { margin-left: 14px; position: relative; }
 .mini-chain li + li::before { content: ""; position: absolute; right: 100%; top: 4px; width: 14px; height: 1px; background: var(--line); }
+.motion-btn { position: fixed; right: 16px; bottom: 16px; z-index: 50; min-height: 44px; padding: 0 18px; font: 600 .9375rem var(--font-sans); background: var(--text); color: #f4f0e6; border: 0; border-radius: 3px; cursor: pointer; }
