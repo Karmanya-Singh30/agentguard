@@ -126,3 +126,12 @@ Status of REVIEW-1 items previously marked resolved, stated honestly:
   record and still verify); an unused header-only log reopens; integers outside 64 bits are denied (they made
   `evaluate` raise); the prefix guard covers drive-letter, relative and `file:` prefixes. Left as a limit: the fsync
   residual above. These last fixes have regression tests but no further independent review.
+
+## ADR-019: Claude Code hook as the first real integration (2026-12-07)
+- One short process per tool call. The policy file's rules are the tighten-only risk layer of `evaluate`.
+- ALLOW prints nothing: answering "allow" would skip Claude Code's own permission prompt.
+- Every failure exits 2 and the settings entry sets `onFailure: "block"`.
+- The audit log is guarded by a file lock, a new file by day and size, checkpoint after every record.
+- The hook runs from an installed copy, not the working tree: a half-saved edit once blocked a whole session.
+- The token is minted per call; delegation, revocation and approvals are not exercised by the hook.
+- Default mode is observe, so false blocks are measured before anything is blocked.

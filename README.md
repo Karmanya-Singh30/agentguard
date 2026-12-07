@@ -6,7 +6,8 @@ audit log. There is no LLM in the decision path.
 
 ## Status and limits (read first)
 - **Early-stage research software. Not production-ready. No external security audit.**
-- It is an in-process Python library. There is no MCP gateway and no dashboard yet. The approval queue (`approvals.py`) is wired in via `evaluate(approvals=...)` and
+- It is an in-process Python library, plus a [Claude Code hook](docs/HOOK.md) (a guardrail, not a security
+  boundary). There is no MCP gateway and no dashboard yet. The approval queue (`approvals.py`) is wired in via `evaluate(approvals=...)` and
   tool-identity pinning (`identity.py`) via `evaluate(registry=, identity=)` (see [docs/SECURITY.md](docs/SECURITY.md), ADR-016, ADR-017).
   Approver and requesting agent ids must differ, and `Approvals.resolve` must not be reachable by the agent.
 - Tokens are bearer credentials (no key binding). Argument checks are string/prefix based; shell command
@@ -128,7 +129,7 @@ A static demo site lives in [site/](site/) (plain HTML/CSS/JS, no build; GSAP an
 
 ## Docs
 [PROJECT.md](PROJECT.md) · [DECISIONS.md](DECISIONS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md) · [docs/SECURITY.md](docs/SECURITY.md) ·
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/HOOK.md](docs/HOOK.md) ·
 [docs/TESTING.md](docs/TESTING.md) · [docs/REPORT.md](docs/REPORT.md) (final project report) ·
 [docs/LICENSES.md](docs/LICENSES.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 

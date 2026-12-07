@@ -1,0 +1,56 @@
+# Claude Code hook
+
+`agentguard.hook` runs before each tool call Claude Code makes, checks it against a policy file and
+records the decision in a signed log. Early-stage: tested with synthetic hook events and, in observe mode, in a
+live Claude Code session. Asking and denying have not been exercised live.
+
+## See it work
+With [Ollama](https://ollama.com) running, `python scripts/demo_agent.py` lets a local model make six tool calls through
+the hook in enforce mode, in a throwaway folder. It costs nothing and shell commands are never executed. The tasks are
+scripted to include risky ones, so it shows the mechanism, not how often a model misbehaves.
+
+## Set up
+From the repository, install a copy for the hook (not `-e`: with an editable install, a half-saved source file blocks
+every tool call in any session using the hook), then:
+
+```
+uv pip install --python .venv/Scripts/python.exe .
+.venv/Scripts/python -I -m agentguard.hook init
+```
+
+This creates `~/.agentguard/policy.toml` and a signing key, and prints a `hooks` block. Merge it into
+`.claude/settings.local.json` in one project, or `~/.claude/settings.json` for all of them. Remove the block to
+uninstall. `onFailure: "block"` needs Claude Code 2.1.295 or later; older versions let the call through when the
+hook cannot start or times out. See the [hooks reference](https://code.claude.com/docs/en/hooks).
+
+## Observe, then enforce
+The default `mode = "observe"` only records what it would have done. Use it first, then check the result:
+
+```
+.venv/Scripts/python -I -m agentguard.hook report
+.venv/Scripts/python -I -m agentguard.hook wrong <id>
+```
+
+`report` verifies each log file (deleting a whole file, or cutting one back to an earlier checkpoint, is not detected), counts allow / ask / deny and lists recent flagged calls; `wrong` marks one as a false
+block. Tune the rules, then set `mode = "enforce"`.
+
+## Policy
+Each `[[rule]]` has `decision` (`ask` or `deny`), `reason`, and any of: `tools` (regex on the whole tool name),
+`path` (regex on the resolved path), `command` (regex on shell command text), `outside_project = true`.
+All conditions in a rule must hold. The strictest matching rule wins. Unknown keys are an error.
+
+## What it does and does not do
+- It only tightens. With no matching rule it says nothing, so Claude Code's own permissions still apply.
+- A call blocked because the hook itself failed is not in the log, so also watch for hook error notices.
+- A broken policy, missing key or damaged log blocks every call until you fix it. After a crash that leaves a log
+  unsigned, rename that day's `audit-*.jsonl`.
+- **A guardrail, not a security boundary.** The agent runs as your user: it could change the policy, key or hook by
+  a route the rules do not catch.
+- Shell rules also fire on risky text that is only quoted, such as `echo "rm -rf /"`; there they ask rather than deny.
+- Shell rules are regexes over command text. Scripts, aliases, variables and encoding get around them, and
+  `path` / `outside_project` do not see files a shell command touches.
+- Claude Code is the only agent supported. Delegation tokens, revocation and the approval queue are not used here.
+- Log entries for asked or denied calls keep the first 200 characters of the command or path, which can include a
+  secret. Logs stay in `~/.agentguard`.
+- On the author's Windows laptop: about 190-260 ms per call; a median of 199 ms after 3000 calls in a day (10 runs),
+  and 32 parallel calls all completed.

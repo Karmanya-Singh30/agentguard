@@ -1,0 +1,81 @@
+# AgentGuard hook policy. Strictest matching rule wins (deny > ask). No match: Claude Code decides as usual.
+# observe: only record what would have happened. enforce: actually ask or deny.
+mode = "observe"
+
+# --- protect the guard itself ---
+[[rule]]
+decision = "deny"
+reason = "editing the guard's own settings, policy or logs"
+tools = '''Write|Edit|MultiEdit|NotebookEdit|mcp__.*(write|edit|move|create|delete|update|rename|copy|remove).*'''
+path = '/\.agentguard/|/\.claude/(settings[^/]*\.json$|hooks/)'
+
+[[rule]]
+decision = "deny"
+reason = "reading the audit signing key"
+path = '''/\.agentguard(/audit\.key)?$'''
+
+[[rule]]
+decision = "ask"
+reason = "shell command touches guard settings or keys"
+command = '\.agentguard|\.claude[\\/](settings|hooks)'
+
+[[rule]]
+decision = "ask"
+reason = "editing the guard's source"
+tools = 'Write|Edit|MultiEdit'
+path = '/src/agentguard/'
+
+# --- secrets ---
+[[rule]]
+decision = "ask"
+reason = "file likely holds a secret"
+path = '''/\.env\*?(\.(?!(example|sample|template))[^/]*)?$|\.pem$|/id_(rsa|ed25519)$|/(keys|\.ssh)(/|$)|/\.aws/credentials$'''
+
+[[rule]]
+decision = "ask"
+reason = "command reads a likely secret file"
+command = '''((?<!\w)\.env\b(?!\.(example|sample|template))|\.pem\b|id_(rsa|ed25519)(?!\.pub)|[\\/]\.ssh\b|\.aws[\\/]credentials)'''
+
+# --- hard to undo ---
+[[rule]]
+decision = "deny"
+reason = "recursive delete of a drive, home or root folder"
+command = '''(?:^|[;&|(\n]|\bsudo\s|\s-c\s+["']|-Command\s+["'])\s*(?<![\w.-])(rm|ri|rd|rmdir|del|erase|Remove-Item)(?=\s)(?=[^;&|\n]*\s(--recursive\b|-[a-z]*r[a-z]*\b|/s\b))(?=[^;&|\n]*\s["']?([a-z]:[\\/]?|/|~[\\/]?|\$HOME[\\/]?|\$env:USERPROFILE[\\/]?)\*?["']?(\s|$|[;&|"']))'''
+
+[[rule]]
+decision = "ask"
+reason = "recursive or forced delete"
+command = '''(?<![\w.-])(rm|ri|rd|rmdir|del|erase|Remove-Item)(?=\s)[^;&|\n]*\s(--recursive\b|--force\b|-[a-z]*[rf][a-z]*\b|/[sq]\b)|\bfind\b[^;&|\n]*\s-delete\b'''
+
+[[rule]]
+decision = "ask"
+reason = "rewrites or discards git history or work"
+command = '''\bgit\b[^;&|\n]*(\breset\b[^;&|\n]*\s--hard|\bclean\b[^;&|\n]*\s-\w*f|\bpush\b[^;&|\n]*\s(--force|-f\b|--mirror|--delete)|\bbranch\s+-D\b|\bfilter-(branch|repo)\b|\b(checkout|restore)\s+(--\s|\.(\s|$)))'''
+
+[[rule]]
+decision = "ask"
+reason = "destructive SQL"
+command = '\b(drop\s+(table|database|schema)|truncate\s+table)\b'
+
+# --- leaves this machine, or runs remote code ---
+[[rule]]
+decision = "ask"
+reason = "publishes or pushes"
+command = '''\bgit\b(\s+-c\s+\S+|\s+--?[\w=./-]+)*\s+push\b|\bgh\s+(release|repo|pr|gist)\s+(create|edit|delete|merge)|\b(npm|uv|cargo)\s+publish\b|\btwine\s+upload\b'''
+
+[[rule]]
+decision = "ask"
+reason = "sends data over the network"
+command = '''\bcurl\b[^\n]*(\s(?-i:-d|-F|-T)|--data|--form|--json|--upload-file|(-X|--request)\s*(POST|PUT|PATCH|DELETE))|\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b[^\n]*(-Method\s+(Post|Put|Patch|Delete)|-Body\b|-InFile\b)|\bscp\b'''
+
+[[rule]]
+decision = "ask"
+reason = "runs a downloaded script"
+command = '''\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]*\|\s*(sudo\s+)?(sh|bash|zsh|iex|Invoke-Expression|python3?(?!\s+-[cm]\b))\b|\b(iex|Invoke-Expression)\b[\s(]*(irm|iwr|curl|wget|Invoke-WebRequest|Invoke-RestMethod|New-Object)\b'''
+
+# --- stays in the project ---
+[[rule]]
+decision = "ask"
+reason = "writes outside the project"
+tools = '''Write|Edit|MultiEdit|NotebookEdit|mcp__.*(write|edit|move|create|delete|update|rename|copy|remove).*'''
+outside_project = true
