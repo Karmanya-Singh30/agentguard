@@ -27,4 +27,4 @@ Note: M1 'revocation latency test' deferred to M2 harness; no count of propertie
 - [x] Independent review and bypass testing; findings fixed with tests (the fixes themselves not re-reviewed)
 - [x] Local-model demo in enforce mode (scripts/demo_agent.py)
 - [x] Enforce mode in real Claude Code, headless, with a no-hook control run
-- [ ] Approval prompt in an interactive session
+- [ ] Approval prompt in an interactive session (prompt and Allow seen 2026-12-08; Deny not tried)

@@ -3,7 +3,7 @@
 `agentguard.hook` runs before each tool call Claude Code makes, checks it against a policy file and
 records the decision in a signed log. Early-stage. Besides the tests with synthetic events, it has been run in real
 Claude Code: observe mode in a working session, and enforce mode headless in a throwaway folder (one run), where an
-`ask` stopped an `rm -rf` that ran without the hook. A `deny` also fired, on a write Claude Code refuses by itself. The approval prompt of an interactive session has not been tried.
+`ask` stopped an `rm -rf` that ran without the hook. A `deny` also fired, on a write Claude Code refuses by itself. In one interactive session (desktop app, auto mode) the approval prompt appeared and Allow ran the command; refusing at the prompt has not been tried.
 
 ## See it work
 With [Ollama](https://ollama.com) running, `python scripts/demo_agent.py` lets a local model make six tool calls through

@@ -109,7 +109,7 @@ revocation or the approval queue, and its rules are regular expressions over pat
 
 The replay used a one-off script over private session transcripts, so others cannot reproduce it. Those calls come from
 building the guard, not from ordinary work, and no false-block rate was measured. About 5% of them would have needed a
-person's approval. The approval prompt of an interactive session has not been tried.
+person's approval. In one interactive session (desktop app, auto mode) the approval prompt appeared and Allow ran the command; refusing at the prompt has not been tried.
 
 An independent review and an adversarial pass found that moving a file onto the settings file, several delete, push and
 upload spellings and some secret paths were not caught, that many parallel calls were wrongly blocked, and that a failed
@@ -137,7 +137,7 @@ Run a larger AgentDojo / ASB evaluation with non-oracle policies (ADR-005); MCP 
 tokens; adaptive attackers against the scorer (including obfuscation and denial-feedback leaks); external security review.
 
 ## 6. Verification status (2026-12-07)
-- 138 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
+- 141 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
 - Four internal review rounds (`docs/REVIEW-1.md` to `REVIEW-3.md`, ADR-018). The last one found four serious defects
   that the earlier three missed: a crafted tool name could make the audit log unreadable; a log with unsigned or forged
   content could verify or be adopted by the writer; a failed audit write did not stop later appends; and tool-identity

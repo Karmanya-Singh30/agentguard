@@ -48,7 +48,7 @@ risky ones, shell commands never executed):
 
 Checked in real Claude Code too (headless, throwaway folder, one run each): without the hook `rm -rf keepme` deleted the
 folder; with it in enforce mode the folder survived, and a write to the settings file was denied (Claude Code's own
-permissions also refused that write without the hook). The approval prompt in an interactive session has not been tried.
+permissions also refused that write without the hook). In one interactive session (desktop app, auto mode) the approval prompt appeared and Allow ran the command; refusing at the prompt has not been tried.
 
 It is a guardrail, not a security boundary.
 

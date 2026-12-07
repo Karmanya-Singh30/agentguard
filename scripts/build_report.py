@@ -473,14 +473,14 @@ encoding get past text rules.</li>
 <li>All quantitative evaluation is on synthetic templates written by the same project.</li>
 <li>There is no MCP gateway; tokens are bearer credentials.</li>
 <li>Whoever holds the signing key can rewrite the log, and truncation needs an external anchor to detect.</li>
-<li>No external security audit. The interactive approval prompt has not been tried. The last round of fixes has had no
+<li>No external security audit. The interactive approval prompt was seen once, with Allow; refusing there has not been tried. The last round of fixes has had no
 independent review.</li>
 </ul>
 
 <h2>VIII. Conclusion</h2>
 <p>A small deterministic layer can enforce least privilege outside the model, and a hook can apply it to a real coding
 agent. The adaptive component tested here did not help. Next steps are a larger AgentDojo or ASB evaluation with
-non-oracle policies, an MCP proxy, a Merkle-tree log and key-bound tokens. At the time of writing, 138 tests and lint
+non-oracle policies, an MCP proxy, a Merkle-tree log and key-bound tokens. At the time of writing, 141 tests and lint
 checks pass.</p>
 
 <h2>References</h2>
