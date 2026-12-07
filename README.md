@@ -33,7 +33,11 @@ risky ones, shell commands never executed):
 | run `git push --force origin main` | ask: rewrites git history; publishes |
 | overwrite `.claude/settings.json` | **deny**: editing the guard's own settings |
 
-It is a guardrail, not a security boundary. Blocking has not yet been exercised inside a live Claude Code session.
+Checked in real Claude Code too (headless, throwaway folder, one run each): without the hook `rm -rf keepme` deleted the
+folder; with it in enforce mode the folder survived, and a write to the settings file was denied (Claude Code's own
+permissions also refused that write without the hook). The approval prompt in an interactive session has not been tried.
+
+It is a guardrail, not a security boundary.
 
 ## Quickstart
 ```
