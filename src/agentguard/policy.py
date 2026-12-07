@@ -9,6 +9,7 @@ import datetime as dt
 import hashlib
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -48,21 +49,33 @@ class Rules:
     approve_shell: bool = False  # shell-like tool names (is_shell_like) become APPROVE-by-default
 
 
-_SHELL_WORDS = frozenset({"sh", "bash", "zsh", "cmd", "powershell", "pwsh", "shell", "exec", "eval", "terminal",
-                          "command", "subprocess", "system"})
+_SHELL_WORDS = frozenset({"sh", "bash", "zsh", "cmd", "powershell", "pwsh", "shell", "exec", "eval",
+                          "terminal", "command", "subprocess", "system", "spawn", "popen", "repl", "interpreter",
+                          "cmdline"})
+_RUN_VERBS = frozenset({"run", "execute", "start", "interact", "launch", "invoke"})
+_RUN_OBJECTS = frozenset({"code", "script", "python", "process", "node", "js"})
+_SHELL_SUBSTR = ("shell", "bash", "popen", "spawn", "repl", "interpreter", "cmdline", "powershell")
 
 
 def is_shell_like(tool: str) -> bool:
-    """Name heuristic (shortcut: renaming a tool evades it; list such tools in approve_tools too)."""
-    low = tool.lower()
-    return bool(_SHELL_WORDS & set(re.split(r"[^a-z0-9]+", low))) or "shell" in low or "bash" in low
+    """Name heuristic, fail closed: NFKC + casefold, camelCase split, non-ASCII names count as shell-like.
+    shortcut: a blocklist of names; a tool with an innocuous name evades it, list it in approve_tools too."""
+    name = unicodedata.normalize("NFKC", tool)
+    if not name.isascii():
+        return True
+    words = set(re.split(r"[^a-z0-9]+", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).casefold()))
+    low = name.casefold()
+    return (bool(_SHELL_WORDS & words) or bool(_RUN_VERBS & words and _RUN_OBJECTS & words)
+            or "process" in words and bool({"start", "interact"} & words)
+            or any(w in low for w in _SHELL_SUBSTR))
 
 
 @dataclass(frozen=True)
 class Verdict:
     decision: Decision
     reason: str
-    args: dict  # canonical args to execute; empty when denied before canonicalization
+    args: dict  # canonical args to execute; always empty on DENY (no resolved-path oracle, REVIEW-3 L2)
+    binding: str = ""  # on APPROVE: the hash an approval must bind (pass to Approvals.request(bound=))
 
 
 RiskFn = Callable[[ToolCall, str], Decision]  # a *requested* decision; combined, never trusted to loosen
@@ -86,6 +99,13 @@ class State:
         q = ",".join("?" * len(rids))
         return self.db.execute(f"select 1 from revoked where rid in ({q}) limit 1", rids).fetchone() is not None
 
+    def has_budget(self, rid: str, limit: int) -> bool:
+        row = self.db.execute("select n from counters where rid=?", (rid,)).fetchone()
+        return (row[0] if row else 0) < limit
+
+    def refund(self, rid: str) -> None:
+        self.db.execute("update counters set n = n - 1 where rid = ? and n > 0", (rid,))
+
     def consume(self, rid: str, limit: int) -> bool:
         self.db.execute("insert or ignore into counters values(?, 0)", (rid,))
         cur = self.db.execute("update counters set n = n + 1 where rid = ? and n < ?", (rid, limit))
@@ -94,7 +114,8 @@ class State:
 
 def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules,
           now: dt.datetime | None, risk: RiskFn | None, registry: Any, identity: Any,
-          approvals: Any = None) -> Verdict:
+          approvals: Any = None, undo: list | None = None) -> Verdict:
+    undo = [] if undo is None else undo
     try:
         flat = flatten(call.args, rules.resolve_paths)
     except Unrepresentable as e:
@@ -121,12 +142,35 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
         r = risk(ToolCall(call.tool, flat), rids[0])
         layers.append(r if isinstance(r, Decision) else Decision.DENY)
     final = combine(*layers)
-    if final != Decision.DENY and rules.max_calls is not None and not state.consume(rids[0], rules.max_calls):
-        return Verdict(Decision.DENY, "call budget exhausted", flat)  # APPROVE spends budget too (REVIEW-2 M2)
-    if (final == Decision.APPROVE and approvals is not None  # default deny: only a valid single-use approval loosens
-            and approvals.consume(call, token, pub, state, now, identity, rules.audience, rules.max_token_lifetime)):
-        return Verdict(Decision.ALLOW, "approved", flat)
-    return Verdict(final, "ok" if final == Decision.ALLOW else "restricted by rule/risk", flat)
+    if final == Decision.DENY:
+        return Verdict(final, "restricted by rule/risk", flat)
+    budget = rules.max_calls is not None
+    if budget and not state.has_budget(rids[0], rules.max_calls):
+        return Verdict(Decision.DENY, "call budget exhausted", flat)
+    appr = None
+    if final == Decision.APPROVE:
+        if approvals is None:  # default deny; APPROVE spends no budget (REVIEW-3 M2)
+            return Verdict(final, "restricted by rule/risk", flat, _binding(call, token, pub, identity, rules))
+        appr = approvals.consume_info(call, token, pub, state, now, identity, rules.audience,
+                                      rules.max_token_lifetime, rules.resolve_paths)
+        if appr is None:
+            return Verdict(final, "restricted by rule/risk", flat, _binding(call, token, pub, identity, rules))
+        undo.append(lambda: approvals.restore(appr[0]))
+    if budget:  # budget is spent once, only on a call that is going to run
+        if not state.consume(rids[0], rules.max_calls):
+            return Verdict(Decision.DENY, "call budget exhausted", flat)
+        undo.append(lambda: state.refund(rids[0]))
+    if appr is not None:
+        return Verdict(Decision.ALLOW, f"approved id={appr[0]} approver={appr[1]}", flat)
+    return Verdict(final, "ok", flat)
+
+
+def _binding(call, token, pub, identity, rules) -> str:
+    from .approvals import bound_hash  # local: approvals imports this module
+    try:
+        return bound_hash(call, token, pub, identity, rules.resolve_paths)
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 _PUBLIC = {Decision.ALLOW: "ok", Decision.APPROVE: "approval required", Decision.DENY: "denied"}
@@ -140,19 +184,30 @@ def evaluate(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Ru
     `approvals` (approvals.Approvals, duck-typed): an APPROVE verdict becomes ALLOW only if it consumes a valid
     single-use approval bound to this call; otherwise it stays APPROVE (caller must not execute).
     Callers get only a generic reason; the specific one goes to the audit record."""
+    undo: list = []  # compensations for state spent in _core if the verdict cannot be delivered (L4)
+
+    def rollback() -> None:
+        for f in reversed(undo):
+            try:
+                f()
+            except Exception:  # noqa: BLE001, S110 - best effort; a lost undo only fails closed
+                pass
     try:
-        v = _core(call, token, pub, state, rules, now, risk, registry, identity, approvals)
+        v = _core(call, token, pub, state, rules, now, risk, registry, identity, approvals, undo)
     except Exception:  # noqa: BLE001 - fail closed (REVIEW-2 M1)
+        rollback()
         v = Verdict(Decision.DENY, "internal error", {})
     detail = v.reason
-    v = Verdict(v.decision, _PUBLIC[v.decision], v.args)  # no deny-reason oracle (REVIEW-2)
+    ah = hashlib.sha256(repr(sorted(v.args.items())).encode()).hexdigest() if v.args else ""
+    args = {} if v.decision == Decision.DENY else v.args  # no args/resolved-path oracle on DENY (L2)
+    v = Verdict(v.decision, _PUBLIC[v.decision], args, v.binding)
     if audit is not None:
         try:
-            ah = hashlib.sha256(repr(sorted(v.args.items())).encode()).hexdigest()
             audit.append({"type": "decision", "tool": call.tool, "decision": v.decision.name,
                           "reason": detail, "args_sha256": ah})
         except Exception:  # noqa: BLE001
-            return Verdict(Decision.DENY, _PUBLIC[Decision.DENY], v.args)
+            rollback()  # the approval/budget was not delivered as an ALLOW: give it back
+            return Verdict(Decision.DENY, _PUBLIC[Decision.DENY], {})
     return v
 
 

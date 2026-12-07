@@ -6,10 +6,11 @@ audit log. There is no LLM in the decision path.
 
 ## Status and limits (read first)
 - **Early-stage research software. Not production-ready. No external security audit.**
-- It is an in-process Python library. There is no MCP gateway and no dashboard yet. An approval queue (`approvals.py`) and tool-identity
-  pinning (`identity.py`) exist as modules with tests but are wired in via `evaluate(approvals=...)` (see [docs/SECURITY.md](docs/SECURITY.md) and ADR-016).
+- It is an in-process Python library. There is no MCP gateway and no dashboard yet. The approval queue (`approvals.py`) is wired in via `evaluate(approvals=...)` and
+  tool-identity pinning (`identity.py`) via `evaluate(registry=, identity=)` (see [docs/SECURITY.md](docs/SECURITY.md), ADR-016, ADR-017).
+  Approver and requesting agent ids must differ, and `Approvals.resolve` must not be reachable by the agent.
 - Tokens are bearer credentials (no key binding). Argument checks are string/prefix based; shell command
-  strings cannot be constrained this way. No tool-identity binding yet.
+  strings cannot be constrained this way. Tool identity is pinned by name and description hash, not by key.
 - Without an externally stored head anchor, anyone with write access to the audit file can rewrite it; verification needs the signing public key and checkpoints, and rollback to an earlier checkpoint is only detectable with the anchor.
 - All benchmark numbers below come from **synthetic, project-authored traces**, not an external benchmark
   and not real agents. The adaptive (content-aware) layer **fails completely on obfuscated exfiltration**.
@@ -116,6 +117,8 @@ learned model; benign emails copy documents only as short excerpts, which makes 
 construction. **Obfuscated (reversed-text) exfiltration is not caught by the taint scorer (attack success 1.0)**
 and slow-drip attacks leak before the threshold trips. This is a mechanism check, not evidence of
 generalization.
+
+**AgentDojo feasibility run** (banking suite only, local qwen2.5:7b, 4096 context, 6 user tasks; details and limits in [docs/AGENTDOJO.md](docs/AGENTDOJO.md)). On 18 matched user-task/injection pairs, attack success was 7/18 with no guard, 1/18 with an oracle least-privilege token and 0/18 with the oracle token plus a recipient check. The policies use ground-truth knowledge of each task, so they are upper bounds; n is tiny, one trajectory per pair, and oracle policies still caused false-positive denials (utility 4/18, 4/18, 3/18). No risk layer was evaluated. Not a benchmark claim.
 
 **Latency** (in-process, one host, idle machine, after the Biscuit time-limit fix; not a distributed figure): decision p50 0.23 ms, p99 0.506 ms (n=2000); revocation (two SQLite connections, no cache) p50 2.228 ms, max 9.825 ms (n=50).
 

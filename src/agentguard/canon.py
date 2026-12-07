@@ -4,6 +4,7 @@ Callers MUST execute the canonical args (policy.Verdict.args), never the raw one
 """
 from __future__ import annotations
 
+import math
 import os
 import posixpath
 import unicodedata
@@ -60,6 +61,10 @@ def flatten(args: dict, resolve: bool = False, _prefix: str = "", _depth: int = 
             out.update(sub)
         elif isinstance(v, bool | int):
             out[key] = v
+        elif isinstance(v, float):
+            if not math.isfinite(v):
+                raise Unrepresentable(f"non-finite number for {key}")
+            out[key] = repr(v)  # Biscuit has no floats; canonical string form
         elif isinstance(v, str):
             out[key] = _clean_path(v, resolve) if _is_path_key(key) else _clean_str(v)
         else:

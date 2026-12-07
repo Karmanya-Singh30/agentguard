@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from agentguard import audit, tokens
 from agentguard.canon import Unrepresentable, flatten
-from agentguard.policy import Decision, Rules, State, ToolCall, combine, decide
+from agentguard.policy import Decision, Rules, State, ToolCall, combine, decide, evaluate
 
 UTC = dt.UTC
 EXP = dt.datetime.now(UTC) + dt.timedelta(hours=1)
@@ -195,12 +195,12 @@ def test_arg_bypasses_closed(env):
     assert decide(ToolCall("read_file", {"path": "／etc/passwd"}), tok, iss.public_key, st_)[0] == Decision.ALLOW  # NFKC -> /etc/passwd, token has no prefix
 
 
-def test_approve_spends_budget(env):
+def test_approve_does_not_spend_budget(env):
     iss, _, tok = env
     from agentguard.policy import Rules
     s = State(); r = Rules(approve_tools=frozenset({"send_email"}), max_calls=1)
     res = [decide(ToolCall("send_email"), tok, iss.public_key, s, r)[0] for _ in range(3)]
-    assert res == [Decision.APPROVE, Decision.DENY, Decision.DENY]
+    assert res == [Decision.APPROVE] * 3  # REVIEW-3 M2: only a call that runs spends budget
 
 
 def test_write_ahead_audit_and_audit_failure(env, tmp_path):
@@ -257,3 +257,33 @@ def test_shell_like_approve_flag(env):
         assert decide(ToolCall(t), tok, iss.public_key, st_, on)[0] == Decision.APPROVE
     for t in ("read_file", "execute_query"):
         assert decide(ToolCall(t), tok, iss.public_key, st_, on)[0] == Decision.ALLOW
+
+
+def test_l1_shell_like_names():
+    from agentguard.policy import is_shell_like
+    for n in ["execute_code", "run_python", "python_repl", "code_interpreter", "start_process", "spawn", "popen",
+              "run_script", "RunCommand", "executeCommand", "interact_with_process", "ｂａｓｈ", "ѕhell", "BASH"]:
+        assert is_shell_like(n), n
+    for n in ["read_file", "send_email", "fs/list"]:
+        assert not is_shell_like(n), n
+
+
+def test_l2_deny_returns_no_args():
+    iss = tokens.Issuer.new()
+    tok = iss.mint(["read_file"], EXP)
+    v = evaluate(ToolCall("write_file", {"path": "secret.txt"}), tok, iss.public_key, State(), Rules(resolve_paths=True))
+    assert v.decision == Decision.DENY and v.args == {}
+
+
+def test_l6_now_cannot_extend_lifetime_cap():
+    iss = tokens.Issuer.new()
+    long = iss.mint(["read_file"], dt.datetime.now(UTC) + dt.timedelta(days=30))
+    later = dt.datetime.now(UTC) + dt.timedelta(days=29, hours=1)
+    assert decide(ToolCall("read_file"), long, iss.public_key, State(), now=later)[0] == Decision.DENY
+
+
+def test_float_args_canonical_and_nonfinite_rejected():
+    assert flatten({"amount": 10.5}) == {"amount": "10.5"}
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(Unrepresentable):
+            flatten({"amount": bad})

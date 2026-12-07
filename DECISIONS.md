@@ -99,3 +99,14 @@ Status of REVIEW-1 items previously marked resolved, stated honestly:
 - Optional token audience checked against `Rules.audience`; `Rules.max_token_lifetime` (default 24h) caps remaining lifetime at verify time (tokens without an expiry fact are denied while the cap is on).
 - Deny reasons returned to callers are generic ("ok"/"approval required"/"denied"); detail goes to the audit record only. Timing side channel not addressed.
 - `Rules.approve_shell` is opt-in and name-heuristic; shell strings remain unconstrained. Still open: Windows ADS/trailing-dot paths, externally authored held-out traces, concurrent-approval test.
+
+## ADR-017 (2026-12-07): REVIEW-3 fixes
+- Approval `bound_hash` hashes the canonical args `_core` verified (resolved when `Rules.resolve_paths`); `Verdict.binding` exposes it on APPROVE so `request(bound=)` cannot drift from `evaluate` (identity mismatch stays APPROVE, fail closed).
+- Call budget is spent once, only on a call that returns ALLOW (including after approval); APPROVE spends nothing. Supersedes the ADR-015 "APPROVE spends call budget" rule. Budget is checked before the approval is consumed so an exhausted budget does not burn it.
+- Approval consumed or budget spent, then write-ahead audit fails: both are restored and the verdict is DENY.
+- `Approvals.request` requires `requester`; `resolve` rejects an approver equal (NFKC, casefold) to it. The audit reason for an approved call carries approval id and approver. Residual: approver ids are not authenticated.
+- DENY verdicts return empty args (hash stays in the audit record). `approve_shell`: NFKC, casefold, camelCase split, run/execute/start verbs with code/script/python/process, spawn/popen/repl/interpreter; non-ASCII names count as shell-like.
+- `max_token_lifetime` cutoff uses the real clock, not the caller's `now`.
+- Tokens minted before ADR-016 have no `expiry` fact and are denied under the default `Rules()` (re-mint, or set `max_token_lifetime=None`).
+- Approvals table gained a `requester` column: pre-ADR-017 approval DB files are incompatible (recreate them).
+

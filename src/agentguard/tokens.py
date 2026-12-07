@@ -93,7 +93,8 @@ def verify(token: str, public_key: PublicKey, tool: str, args: dict,
            max_lifetime: dt.timedelta | None = None) -> bool:
     """True iff the token authorizes `tool` with `args` at `now`. Never raises on bad tokens.
     `audience`: this verifier's identity; the token must carry the same audience fact.
-    `max_lifetime`: token expiry must be within now+max_lifetime (tokens without an `expiry` fact fail)."""
+    `max_lifetime`: token expiry must be within (real clock now)+max_lifetime; a caller-supplied `now` cannot
+    extend it (REVIEW-3 L6). Tokens without an `expiry` fact fail (minted before ADR-016: re-mint them)."""
     try:
         bis = Biscuit.from_base64(token, public_key)
         t_now = (now or dt.datetime.now(UTC)).astimezone(UTC)
@@ -103,7 +104,7 @@ def verify(token: str, public_key: PublicKey, tool: str, args: dict,
             params["aud"] = audience
         if max_lifetime is not None:
             src += " check if expiry($e), $e <= {cut};"
-            params["cut"] = t_now + max_lifetime
+            params["cut"] = dt.datetime.now(UTC) + max_lifetime
         a = AuthorizerBuilder(src, params)
         if audience is not None:
             a.add_fact(Fact("presented_audience({a})", {"a": audience}))
