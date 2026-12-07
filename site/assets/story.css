@@ -77,3 +77,15 @@ main > section.how::before { display: none; }
 .how .rules a { color: var(--link); }
 @media (max-width: 1000px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- recorded live run ---------- */
+.run { list-style: none; margin: 0 0 var(--space-6); padding: 0; border-bottom: 3px solid var(--text); }
+.run__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 6rem minmax(0, 1.3fr); gap: var(--space-4); align-items: center; padding-block: var(--space-4); border-top: 1px solid var(--text); }
+.run__row code { overflow-wrap: anywhere; }
+.run__task { font-weight: 600; }
+.run__v { justify-self: start; padding: .15rem .6rem; border: 2px solid currentColor; font-family: var(--font-display); font-size: 1.25rem; text-transform: uppercase; }
+.run__v--allow { color: var(--allow); }
+.run__v--ask { color: var(--approve); }
+.run__v--deny { color: var(--bg); background: var(--deny); border-color: var(--deny); }
+.run__why { color: var(--muted); font-size: .9375rem; }
+@media (max-width: 760px) { .run__row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); } .run__row code { grid-column: 1; } .run__v { grid-column: 2; grid-row: 1 / span 2; justify-self: end; } .run__why { grid-column: 1 / -1; } }
