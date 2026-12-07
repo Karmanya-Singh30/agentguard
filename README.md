@@ -123,7 +123,7 @@ generalization.
 **Latency** (in-process, one host, idle machine, after the Biscuit time-limit fix; not a distributed figure): decision p50 0.23 ms, p99 0.506 ms (n=2000); revocation (two SQLite connections, no cache) p50 2.228 ms, max 9.825 ms (n=50).
 
 ## Site
-A static demo site lives in [site/](site/) (plain HTML/CSS/JS, no build). It replays real recorded library output (`python scripts/export_demo_data.py` writes `site/data/demo.json`). Preview: `python -m http.server 8777 --directory site`, then open http://localhost:8777/. It is a replay, not a live run.
+A static demo site lives in [site/](site/) (plain HTML/CSS/JS, no build; GSAP and ScrollTrigger are vendored in `site/assets/vendor` under the GSAP standard licence). It replays real recorded library output (`python scripts/export_demo_data.py` writes `site/data/demo.json`). Preview: `python -m http.server 8777 --directory site`, then open http://localhost:8777/. It is a replay, not a live run.
 
 ## Docs
 [PROJECT.md](PROJECT.md) · [DECISIONS.md](DECISIONS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·

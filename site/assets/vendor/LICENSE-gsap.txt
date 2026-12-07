@@ -1,0 +1,6 @@
+GSAP 3.15.1 (gsap.min.js, ScrollTrigger.min.js) - Copyright 2008-2026 GreenSock / Webflow.
+Licensed under the GSAP Standard "No Charge" License: https://gsap.com/standard-license
+(checked 2026-12-07: free for commercial and non-commercial sites, all plugins incl. ScrollTrigger;
+prohibited only for tools that let end users build visual animations competing with Webflow.)
+The licence text is NOT shipped inside the npm package, only this pointer; the licence header
+comment in each .min.js must be kept intact (clause III: do not remove proprietary notices).

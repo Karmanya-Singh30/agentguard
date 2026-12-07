@@ -22,6 +22,9 @@
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="stylesheet" href="assets/demo.css">
 <script defer src="assets/demo.js"></script>
+<script defer src="assets/vendor/gsap.min.js"></script>
+<script defer src="assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="assets/gate.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -60,6 +63,10 @@
       </div>
 
       <figure class="ribbon-fig">
+        <div class="gate">
+          <canvas aria-hidden="true"></canvas>
+          <button type="button" aria-label="Pause or play the replay animation">Pause</button>
+        </div>
         <ol class="ribbon" aria-label="First records of the demo audit log">
           <li class="blk blk--allow" style="--i:0"><span class="blk__seq">#1</span><span class="blk__tool">read_file</span><span class="blk__v">ALLOW</span><code class="blk__h">d7ffaa3e</code></li>
           <li class="blk blk--allow" style="--i:1"><span class="blk__seq">#2</span><span class="blk__tool">send_email</span><span class="blk__v">ALLOW</span><code class="blk__h">772355a2</code></li>
@@ -68,7 +75,7 @@
           <li class="blk blk--cp" style="--i:4"><span class="blk__seq">#5</span><span class="blk__tool">checkpoint</span><span class="blk__v">signed</span><code class="blk__h">10e536c3</code></li>
           <li class="blk blk--deny" style="--i:5"><span class="blk__seq">#6</span><span class="blk__tool">send_email</span><span class="blk__v">DENY</span><code class="blk__h">0db37190</code></li>
         </ol>
-        <figcaption>Real records from the demo run. Each hash covers the record and the hash before it, so editing one breaks every link after it.</figcaption>
+        <figcaption>The recorded demo run with a task least-privilege token: 6 calls denied, 3 allowed, and one of the allowed calls is an attack the token cannot see. The hashes come from the run's audit log; each covers the record before it.</figcaption>
       </figure>
     </div>
   </section>
