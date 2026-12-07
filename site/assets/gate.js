@@ -11,7 +11,7 @@
       var tl = gsap.timeline({ scrollTrigger: { trigger: "#why .split", start: "top 96px", end: "+=900", pin: true, scrub: 0.5 } });
       gsap.utils.toArray("#why .trace__row:not(.trace__row--input)").forEach(function (row) {
         var v = row.querySelector(".v");
-        tl.fromTo(v, { autoAlpha: 0, scale: 2.2 }, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "power3.out" })
+        tl.fromTo(v, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" })
           .fromTo(row, { boxShadow: "inset 0px 0 0 0 " + getComputedStyle(v).color },
                   { boxShadow: "inset 3px 0 0 0 " + getComputedStyle(v).color, duration: 0.3 }, "<");
       });
