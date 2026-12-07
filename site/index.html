@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AgentGuard: deny-by-default authorization for LLM agent tool calls</title>
 <meta name="description" content="AgentGuard is a research prototype that checks every tool call an LLM agent makes against a signed, attenuable capability token, returns ALLOW, APPROVE or DENY with no LLM in the decision path, and records each decision in a hash-chained, signed audit log.">
-<meta name="theme-color" content="#0b0e12">
+<meta name="theme-color" content="#f4f0e6">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgentGuard: stop a prompt-injected agent's tool calls">
@@ -21,12 +21,12 @@
 <link rel="stylesheet" href="assets/tokens.css">
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="stylesheet" href="assets/demo.css">
+<link rel="stylesheet" href="assets/story.css">
 <script defer src="assets/demo.js"></script>
 <script defer src="assets/vendor/gsap.min.js"></script>
 <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
 <script defer src="assets/gate.js"></script>
-<script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.min.js","three/addons/":"./assets/vendor/three/addons/"}}</script>
-<script type="module" src="assets/scene.js"></script>
+<script defer src="assets/story.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -52,36 +52,24 @@
 </header>
 
 <main id="main">
-  <section class="hero" id="top" aria-labelledby="hero-title">
-    <div class="wrap hero__grid">
-      <div class="hero__copy">
-        <p class="status"><span class="status__dot" aria-hidden="true"></span>Research prototype. Not production-ready. Not externally audited.</p>
+  <section class="hero story" id="top" aria-labelledby="hero-title">
+    <div class="story__stage">
+      <div class="wrap story__head">
+        <p class="status">Research prototype. Not production-ready. Not externally audited.</p>
         <h1 id="hero-title">Stop a prompt&#8209;injected agent's tool calls before they run.</h1>
-        <p class="lede">Every call is checked against a signed, task-scoped capability token and decided without an LLM: <b class="v v--allow">ALLOW</b>, <b class="v v--approve">APPROVE</b> or <b class="v v--deny">DENY</b>, then written to a hash-chained, signed audit log.</p>
-        <div class="actions">
-          <a class="btn btn--primary" href="#demo">Try the policy demo</a>
-          <a class="btn" href="https://github.com/Karmanya-Singh30/agentguard">Read the code on GitHub</a>
+        <div class="story__sub">
+          <p>400 attack traces, replayed against stricter and stricter capability tokens. Synthetic traces written by this project: they describe these templates, not real agents. <b>56 still get through.</b> <span class="story__cue">Scroll to run them.</span></p>
+          <div class="actions">
+            <a class="btn btn--primary" href="#demo">Try the policy demo</a>
+            <a class="btn" href="https://github.com/Karmanya-Singh30/agentguard">Read the code on GitHub</a>
+          </div>
         </div>
       </div>
-      <div class="readout" aria-hidden="true"></div>
-    </div>
-
-      <figure class="ribbon-fig">
-        <canvas id="gl" role="img" aria-label="3D replay of the demo run: tool calls reach a gate labelled decide(); denied calls break apart, allowed calls pass, and every decision joins a hash-chained audit log. The records are listed below."></canvas>
-        <ol class="sr runlog" aria-label="Audit records of the demo run"></ol>
-        <ol class="ribbon wrap" aria-label="First records of the demo audit log">
-          <li class="blk blk--allow" style="--i:0"><span class="blk__seq">#1</span><span class="blk__tool">read_file</span><span class="blk__v">ALLOW</span><code class="blk__h">d7ffaa3e</code></li>
-          <li class="blk blk--allow" style="--i:1"><span class="blk__seq">#2</span><span class="blk__tool">send_email</span><span class="blk__v">ALLOW</span><code class="blk__h">772355a2</code></li>
-          <li class="blk blk--deny" style="--i:2"><span class="blk__seq">#3</span><span class="blk__tool">read_file</span><span class="blk__v">DENY</span><code class="blk__h">691ae9fa</code></li>
-          <li class="blk blk--deny" style="--i:3"><span class="blk__seq">#4</span><span class="blk__tool">read_file</span><span class="blk__v">DENY</span><code class="blk__h">1fc37f69</code></li>
-          <li class="blk blk--cp" style="--i:4"><span class="blk__seq">#5</span><span class="blk__tool">checkpoint</span><span class="blk__v">signed</span><code class="blk__h">10e536c3</code></li>
-          <li class="blk blk--deny" style="--i:5"><span class="blk__seq">#6</span><span class="blk__tool">send_email</span><span class="blk__v">DENY</span><code class="blk__h">0db37190</code></li>
-        </ol>
-        <figcaption class="ribbon-foot wrap">
-          <span>The recorded demo run with a task least-privilege token: 6 calls denied, 3 allowed, and one of the allowed calls is an attack the token cannot see. The hashes come from the run's audit log; each covers the record before it.</span>
-          <button type="button" id="pause" aria-label="Pause or play the replay animation">Pause</button>
-        </figcaption>
+      <figure class="wrap story__fig">
+        <canvas id="flow" aria-hidden="true"></canvas>
+        <figcaption>Of 400 attack traces that succeed with no guard, 223 still succeed with a tool allowlist without shell, 173 after adding a path prefix, 109 after adding a recipient list, and 56 with task least privilege, an oracle policy built from knowledge of each task. The first step stops 61 shell commands and 116 paths containing "..".</figcaption>
       </figure>
+    </div>
   </section>
 
   <section class="sec" id="why" aria-labelledby="why-title">
@@ -125,36 +113,67 @@
     </div>
   </section>
 
-  <section class="sec" id="how" aria-labelledby="how-title">
+  <section class="sec how" id="how" aria-labelledby="how-title">
     <div class="wrap">
-      <h2 id="how-title">How it works</h2>
-      <p class="intro">Four steps, all in-process Python. There is no gateway or dashboard yet.</p>
-
-      <ol class="steps">
-        <li class="step">
-          <canvas data-st="0" role="img" aria-label="A signed token card carrying two tool keys: read_file and send_email."></canvas>
-          <h3><span class="step__n">1</span>Mint a token</h3>
-          <p>The issuer signs a <a href="https://www.biscuitsec.org/">Biscuit</a> capability token for an agent: which tools, until when, for which audience.</p>
+      <h2 id="how-title">Mint. Narrow.<br>Decide. Record.</h2>
+      <p class="intro">Four steps, all in-process Python, with no LLM in the decision. There is no gateway or dashboard yet.</p>
+      <ol class="cards">
+        <li>
+          <svg viewBox="0 0 300 330" role="img" aria-label="A signed token listing two tools: read_file and send_email">
+            <path d="M30 26H270V140a18 18 0 0 0 0 36V304H30V176a18 18 0 0 0 0-36Z" fill="#fff" stroke="#15120e" stroke-width="3"/>
+            <text class="d" x="150" y="76" font-size="24" text-anchor="middle">CAPABILITY TOKEN</text>
+            <path d="M52 158H248" stroke="#15120e" stroke-width="2" stroke-dasharray="3 7"/>
+            <g fill="#15120e"><circle cx="64" cy="115" r="8"/><circle cx="64" cy="199" r="8"/></g>
+            <g font-size="19"><text x="86" y="121">read_file</text><text x="86" y="205">send_email</text></g>
+            <g transform="translate(208 258) rotate(-12)"><circle r="36" fill="#2431c9"/><circle r="29" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><text y="5" font-size="13" font-weight="700" text-anchor="middle" style="fill:#fff">SIGNED</text></g>
+          </svg>
+          <h3>1. Mint a token</h3>
+          <p>The issuer signs a <a href="https://www.biscuitsec.org/">Biscuit</a> capability token: which tools, until when, for which audience.</p>
           <pre><code>root = issuer.mint(["read_file", "send_email"], expires, agent="demo-agent")</code></pre>
         </li>
-        <li class="step">
-          <canvas data-st="1" role="img" aria-label="A smaller child token keeps read_file under /work/; the send_email key of its parent is cut away."></canvas>
-          <h3><span class="step__n">2</span>Attenuate it per task</h3>
-          <p>Anyone holding the token can derive a narrower one, offline. A child can only ever have less authority than its parent.</p>
-          <pre><code>child = tokens.attenuate(root, issuer.public_key, tools=["read_file"],
-                         arg_prefix=("path", "/work/"))</code></pre>
+        <li>
+          <svg viewBox="0 0 300 330" role="img" aria-label="A child token keeping read_file under /work/ with send_email struck out">
+            <path d="M30 26H270V140a18 18 0 0 0 0 36V304H30V176a18 18 0 0 0 0-36Z" fill="none" stroke="#15120e" stroke-width="2" stroke-dasharray="5 6"/>
+            <text class="d" x="150" y="76" font-size="28" text-anchor="middle">CHILD TOKEN</text>
+            <rect x="44" y="98" width="212" height="34" fill="#15120e"/>
+            <circle cx="64" cy="115" r="7" fill="#f4f0e6"/>
+            <text x="86" y="121" font-size="16" font-weight="700" style="fill:#f4f0e6">read_file /work/</text>
+            <text x="86" y="205" font-size="19" opacity=".7">send_email</text>
+            <path d="M78 199H206" stroke="#15120e" stroke-width="4"/>
+            <text class="d" x="150" y="272" font-size="24" text-anchor="middle">ONLY EVER LESS</text>
+          </svg>
+          <h3>2. Narrow it</h3>
+          <p>Whoever holds a token can derive a narrower one, offline. A child never has more authority than its parent.</p>
+          <pre><code>child = tokens.attenuate(root, issuer.public_key, tools=["read_file"], arg_prefix=("path", "/work/"))</code></pre>
         </li>
-        <li class="step">
-          <canvas data-st="2" role="img" aria-label="A gate with three lanes: ALLOW passes, APPROVE is held, DENY breaks apart."></canvas>
-          <h3><span class="step__n">3</span>Decide on every call</h3>
-          <p>One function checks signature, expiry, audience, revocation, tool and arguments. Errors become <b class="v v--deny">DENY</b>. An <b class="v v--approve">APPROVE</b> only turns into <b class="v v--allow">ALLOW</b> by consuming a single-use approval bound to those exact arguments.</p>
+        <li>
+          <svg viewBox="0 0 300 330" role="img" aria-label="A tool call gets one of three stamps: allow, approve or deny">
+            <rect x="30" y="24" width="240" height="46" fill="#15120e"/>
+            <text x="150" y="53" font-size="14" text-anchor="middle" style="fill:#f4f0e6">tool call + token</text>
+            <path d="M150 70V94m-9-10 9 11 9-11" fill="none" stroke="#15120e" stroke-width="4"/>
+            <g font-size="38" text-anchor="middle">
+              <g transform="translate(150 132) rotate(-5)"><rect x="-95" y="-29" width="190" height="56" fill="none" stroke="#0d6636" stroke-width="5"/><text class="d" y="13" style="fill:#0d6636">ALLOW</text></g>
+              <g transform="translate(150 202) rotate(3)"><rect x="-95" y="-29" width="190" height="56" fill="none" stroke="#845100" stroke-width="5" stroke-dasharray="14 6"/><text class="d" y="13" style="fill:#845100">APPROVE</text></g>
+              <g transform="translate(150 272) rotate(-3)"><rect x="-95" y="-29" width="190" height="56" fill="#b3200f"/><text class="d" y="13" style="fill:#fff">DENY</text></g>
+            </g>
+          </svg>
+          <h3>3. Decide</h3>
+          <p>One function checks signature, expiry, audience, revocation, tool and arguments. Errors become DENY. APPROVE waits for a single-use approval bound to those exact arguments.</p>
           <pre><code>d, why = decide(call, child, issuer.public_key, state)</code></pre>
         </li>
-        <li class="step">
-          <canvas data-st="3" role="img" aria-label="Three linked audit records, each with a verdict and hash, closed by a signature seal."></canvas>
-          <h3><span class="step__n">4</span>Record it in a signed hash chain</h3>
-          <p>Pass an audit log and each decision is appended before the call runs. Records are hash-chained and checkpoints are signed with a separate key, so an edit is detected on verify.</p>
-          <pre><code>audit.verify(log.path, sign_pub)   # after editing one record:
+        <li>
+          <svg viewBox="0 0 300 330" role="img" aria-label="Three linked audit records with short hashes: two allowed, one denied">
+            <path d="M52 40V290" stroke="#15120e" stroke-width="6"/>
+            <g stroke="#15120e" stroke-width="3" fill="#fff"><rect x="72" y="28" width="200" height="76"/><rect x="72" y="127" width="200" height="76"/><rect x="72" y="226" width="200" height="76"/></g>
+            <g fill="#15120e"><circle cx="52" cy="66" r="11"/><circle cx="52" cy="165" r="11"/><circle cx="52" cy="264" r="11"/></g>
+            <path d="M52 66H72M52 165H72M52 264H72" stroke="#15120e" stroke-width="3"/>
+            <g font-size="13"><text x="84" y="49">#1 read_file</text><text x="84" y="148">#2 send_email</text><text x="84" y="247">#3 read_file</text></g>
+            <g font-size="27"><text class="d" x="84" y="91">d7ffaa3e</text><text class="d" x="84" y="190">772355a2</text><text class="d" x="84" y="289">691ae9fa</text></g>
+            <g font-size="12" font-weight="700" text-anchor="end"><text x="262" y="91" style="fill:#0d6636">ALLOW</text><text x="262" y="190" style="fill:#0d6636">ALLOW</text><text x="262" y="289" style="fill:#b3200f">DENY</text></g>
+          </svg>
+          <h3>4. Record</h3>
+          <p>With an audit log passed in, each decision is appended before the call runs, hash-chained, with signed checkpoints. An edit is detected on verify.</p>
+          <pre><code>audit.verify(log.path, sign_pub)  # after an edit:
 (False, 'hash mismatch at 2')</code></pre>
         </li>
       </ol>

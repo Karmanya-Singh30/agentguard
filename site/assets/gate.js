@@ -16,3 +16,12 @@
     document.fonts.ready.then(function () { ScrollTrigger.refresh(); });
   }
 })();
+
+(function () {
+  var cards = document.querySelector(".cards");
+  if (!cards || !window.IntersectionObserver || cards.getBoundingClientRect().top < innerHeight) return;
+  cards.classList.add("wait");
+  new IntersectionObserver(function (e, io) {
+    if (e[0].isIntersecting) { cards.classList.remove("wait"); io.disconnect(); }
+  }, { threshold: 0.15 }).observe(cards);
+})();
