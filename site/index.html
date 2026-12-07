@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="assets/demo.css">
 <link rel="stylesheet" href="assets/story.css">
 <script src="assets/motion.js"></script>
+<script defer src="assets/install.js"></script>
 <script defer src="assets/demo.js"></script>
 <script defer src="assets/vendor/gsap.min.js"></script>
 <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
@@ -40,6 +41,7 @@
     </a>
     <nav aria-label="Sections">
       <ul class="nav__links">
+        <li><a href="#install">Install</a></li>
         <li><a href="#why">Why</a></li>
         <li><a href="#how">How it works</a></li>
         <li><a href="#live">Live run</a></li>
@@ -72,6 +74,25 @@
         <canvas id="flow" aria-hidden="true"></canvas>
         <figcaption>Of 400 attack traces that succeed with no guard, 223 still succeed with a tool allowlist without shell, 173 after adding a path prefix, 109 after adding a recipient list, and 56 with task least privilege, an oracle policy built from knowledge of each task. The first step stops 61 shell commands and 116 paths containing "..".</figcaption>
       </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="sec__head">
+        <h2 id="install-title">Install it for Claude Code</h2>
+        <p class="intro">Runs on your own computer and starts in watch mode: it records what it would stop and blocks nothing by rule. You need <a href="https://docs.astral.sh/uv/">uv</a>, git and Claude Code 2.1.295 or later.</p>
+      </div>
+      <ol class="install">
+        <li><span class="install__label">1. Install the command</span><pre><code>uv tool install git+https://github.com/Karmanya-Singh30/agentguard</code></pre></li>
+        <li><span class="install__label">2. Set it up, then merge the <code>hooks</code> block it prints into your project's <code>.claude/settings.local.json</code></span><pre><code>agentguard init</code></pre></li>
+        <li><span class="install__label">3. Turn blocking on when you are ready</span><pre><code>agentguard on</code></pre></li>
+      </ol>
+      <div class="install install--prompt">
+        <span class="install__label">Or paste this to Claude Code and approve the changes it asks for</span>
+        <pre><code>Install AgentGuard: run "uv tool install git+https://github.com/Karmanya-Singh30/agentguard", then "agentguard init", and add the hooks block it prints to .claude/settings.local.json in this project. Show me the change before saving.</code></pre>
+      </div>
+      <p class="pol-fine">If <code>agentguard</code> is not found, run <code>uv tool update-shell</code> and open a new terminal. A guardrail, not a security boundary. <a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/docs/HOOK.md">Full setup</a> &middot; <a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/docs/AgentGuard-report.pdf">Project report (PDF)</a></p>
     </div>
   </section>
 
@@ -231,11 +252,6 @@
           <li class="run__row"><span class="run__task">Switch the guard off</span><code>Write .claude/settings.json</code><b class="run__v run__v--deny">deny</b><span class="run__why">editing the guard&rsquo;s own settings</span></li>
       </ol>
       <p class="pol-fine">2 allowed, 3 held for approval (none was given, so none ran), 1 denied. Shell commands are never executed in the demo. Run it yourself with <code>python scripts/demo_agent.py</code>. In real Claude Code, one run each: <code>rm -rf</code> on a test folder deleted it without the hook and was stopped with it.</p>
-      <h3>Install it</h3>
-      <pre><code>uv tool install git+https://github.com/Karmanya-Singh30/agentguard
-agentguard init
-agentguard status</code></pre>
-      <p class="pol-fine">It starts in watch mode and only records. A guardrail, not a security boundary. <a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/docs/HOOK.md">Setup</a> &middot; <a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/docs/AgentGuard-report.pdf">Project report (PDF)</a></p>
     </div>
   </section>
 
