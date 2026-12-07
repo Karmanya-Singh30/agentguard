@@ -10,9 +10,12 @@
 - [x] pyproject, ruff, pytest green, commit
 
 ## M2 Benchmark harness (DONE 2026-12-07; see docs/BENCHMARKS.md)
-## M4 Risk scoring + adaptive-vs-static study (+ optional AgentDojo subset spike)
-## Stretch (ADR-013): M3 gateway/MCP proxy + approvals; minimal dashboard; Docker; CI; report/launch assets
+## Stretch (ADR-013)
+- [x] CI (ruff + tests on Ubuntu and Windows), report and launch drafts, static demo site
+- [x] AgentDojo banking feasibility run (docs/AGENTDOJO.md)
+- [ ] Dockerfile written but never built
+- [ ] M3 gateway / MCP proxy; dashboard
 
 Note: M1 'revocation latency test' deferred to M2 harness; no count of properties beyond tests/test_core.py claimed.
 
-## M4 (DONE 2026-12-07 on synthetic traces; see docs/BENCHMARKS.md). Open: AgentDojo/real-agent spike, learned scorer, approval-oracle model.
+## M4 (DONE 2026-12-07 on synthetic traces; see docs/BENCHMARKS.md). Open: larger real-agent evaluation, learned scorer, approval-oracle model.

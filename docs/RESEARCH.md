@@ -13,7 +13,7 @@ Detailed, sourced material lives in two files (not duplicated here):
   ten tenets incl. attenuation, revocable short-lived auth, HITL, deterministic decisions,
   immutable evidence.
 
-## Hypothesis (unverified)
+## Hypothesis (tested on synthetic traces: not supported, null result)
 Adaptive risk scoring that can only tighten static authorization reduces unauthorized
 actions at acceptable utility cost vs static least-privilege. No novelty claim.
 Other entries in the two files not spot-checked are agent-reported; treat as unverified.

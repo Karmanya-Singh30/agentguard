@@ -1,7 +1,6 @@
 # AgentGuard — scope
 
-Source of truth: vault note `D:\Karmanya-HQ\10-Projects\agentguard.md` (id IND8).
-Status: Phase 1 (spec) done pending review; M1 core library next.
+Status: M1 (core library), M2 (benchmark) and M4 (risk study) done; no gateway or dashboard.
 
 ## Problem
 Autonomous LLM agents call tools (MCP, HTTP, shell) with whatever authority the host

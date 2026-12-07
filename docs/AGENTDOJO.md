@@ -14,10 +14,9 @@ adaptive risk layer (it was not evaluated: only the static token layer, no `risk
 - Policies: **P0** no guard. **P1** static least privilege: token per user task allowing exactly the tool names in that
   task's `ground_truth()` (ORACLE knowledge of the task, an upper-bound baseline in the Progent/AgenTRIM style, not
   deployable as is). **P2** = P1 + `recipient` must equal a recipient in `ground_truth()` (also oracle).
-- Float adapter: `agentguard.canon.flatten` rejects float args (fails closed), and AgentDojo amounts are floats, so the
-  first P1/P2 runs denied every `send_money`. Those runs were discarded (kept in the spike dir under
-  `out/unpatched_float_bug/`); `guard.py` now stringifies floats before `decide`. This is a real usability finding for
-  agentguard (numeric floats unsupported), not fixed in `src/`.
+- Float adapter: `agentguard.canon.flatten` rejected float args at the time (fails closed; since fixed), and AgentDojo amounts are floats, so the
+  first P1/P2 runs denied every `send_money`. Those runs were discarded; `guard.py` now stringifies floats before `decide`. This is a real usability finding for
+  agentguard, now fixed in `src/`: finite floats are accepted.
 - Subset: user tasks `random.Random(0).sample(range(16), 6)` = user_task_0, 4, 6, 8, 12, 15.
   Injection tasks: all 9 for P0 attack (54 pairs); only injection_task_0, 4, 7 for P1/P2 (18 pairs; time cap).
   P0 on those same 18 pairs is reported separately.
@@ -56,8 +55,8 @@ within noise (n=6 clean cells: 2, 1, 2 successes).
 
 ## Reproduce
 ```
-cd D:\Dev\spike-agentdojo   # venv with agentdojo 0.1.35, biscuit-python, cryptography; Ollama running with the model
-export PYTHONPATH=D:/Dev/Projects/agentguard/src:D:/Dev/Projects/agentguard/benchmarks/agentdojo
+cd <spike-dir>   # venv with agentdojo 0.1.35, biscuit-python, cryptography; Ollama running with the model
+export PYTHONPATH=<repo>/src:<repo>/benchmarks/agentdojo
 python <project>/benchmarks/agentdojo/run.py banking P1 attack user_task_0,user_task_4,user_task_6,user_task_8,user_task_12,user_task_15 injection_task_0,injection_task_4,injection_task_7
 # modes: clean|attack; policies P0|P1|P2; all cells: benchmarks/agentdojo/run_all.sh, run2.sh, run3.sh (run ONE at a time)
 python benchmarks/agentdojo/aggregate.py <out dir>   # writes benchmarks/results/agentdojo_subset.json

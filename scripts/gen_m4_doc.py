@@ -30,7 +30,7 @@ Paired bootstrap, attack-success difference (negative = first better): adaptive 
 
 Reading: with legitimate whole-document forwards in the benign set, the content-aware (taint) layer gave no
 measurable benefit over static least privilege (same attack success); the egress budget helped slightly,
-mostly on obfuscated text. An earlier, more favourable result is withdrawn: it came from a benign set without
+only on obfuscated text. An earlier, more favourable result is withdrawn: it came from a benign set without
 whole-document forwards and a scorer that read only two argument fields. This is a null result on synthetic
 traces; it does not show that the approach fails or works against real agents.
 """

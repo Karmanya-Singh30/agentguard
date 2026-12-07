@@ -10,5 +10,8 @@ AgentGuard is MIT (see `LICENSE`). This is an engineering check, not legal advic
 
 Compatibility: MIT-licensed code may depend on Apache-2.0 and BSD-3-Clause libraries. Both are permissive; Apache-2.0 requires
 retaining its notice and licence text if a dependency is redistributed (for example, bundled in a Docker image or
-binary). The repository itself does not vendor either library. Transitive dependencies (for example the
+binary). The repository itself does not vendor either library.
+
+Files the demo site does vendor: GSAP and ScrollTrigger 3.15.1 (GSAP Standard "No Charge" licence, not MIT;
+`site/assets/vendor/LICENSE-gsap.txt`) and the IBM Plex fonts (SIL OFL 1.1; `site/assets/fonts/OFL.txt`). Transitive dependencies (for example the
 cffi/pycparser chain pulled in by cryptography, and biscuit-python's Rust crates compiled into its wheel) were NOT audited.

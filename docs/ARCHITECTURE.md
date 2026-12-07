@@ -22,18 +22,21 @@ flowchart LR
 |---|---|---|
 | tokens.py | mint, attenuate, verify Biscuit; revocation ids | biscuit_auth |
 | policy.py | ToolCall, Decision, deterministic evaluate() | tokens |
-| revocation.py | revocation set, check | - |
+| approvals.py | single-use approvals bound to exact arguments | stdlib |
+| identity.py | tool pinning by name and description hash | stdlib |
+| canon.py | argument canonicalization, fail closed | stdlib |
+| bench.py, study.py | synthetic benchmark and study | policy, risk |
 | audit.py | append, verify chain, checkpoints, anchor | cryptography/stdlib |
 | risk.py (M4) | features, score, tighten() | policy |
-| gateway/ (M3) | FastAPI + MCP proxy, approvals, SQLite | all |
+| gateway/ (planned, not built) | MCP proxy | all |
 
 ## Data flow
 1. Issuer mints root token for an agent: `right(tool, name)` facts plus checks
-   (expiry, argument constraints, max-calls).
+   (expiry, argument constraints). Call budgets live in `policy.Rules`, not in the token.
 2. Delegation appends blocks (checks only) -> scope can only shrink.
 3. Each call: verify signature, check revocation id of every block, evaluate checks
    against `operation(tool, name, args...)` facts, then risk tighten, then log, then act.
-4. Approval: decision `approve` creates a pending record; human resolves; timeout = deny.
+4. Approval: an APPROVE becomes ALLOW only by consuming a single-use approval bound to the exact arguments.
 
 ## Threat model (STRIDE-lite)
 | Threat | Mitigation | Residual |
@@ -43,10 +46,10 @@ flowchart LR
 | Delegation widening | Biscuit attenuation + fuzz test | library bugs |
 | Revocation bypass | check all block ids each call | cache staleness = measured latency |
 | Audit tampering | hash chain + signed checkpoints + external anchor | without an external anchor, file write access allows rewrite/rollback (forgery needs the signing key) |
-| Approval fatigue / spoofing | summarize args, default deny, rate limit | human error |
+| Approval fatigue / spoofing | args bound by hash, default deny; rate limit planned | human error |
 | Risk model evasion/poisoning | tighten-only; never grants | adversary degrades utility |
 | Gateway bypass (agent talks to tool directly) | out of scope; deployment must remove direct creds | documented |
-| Key compromise (root key) | key file ACL, rotation | total compromise of trust |
+| Key compromise (root key) | key file ACL and rotation (planned) | total compromise of trust |
 
 ## Alternatives considered
 - JWT+OPA: simpler, no offline attenuation; rejected for delegation story.
@@ -57,4 +60,4 @@ flowchart LR
 ## Evaluation methodology
 See DECISIONS ADR-005. Metrics: utility retention, attack success rate, false-positive
 rate, p50/p99 latency, revocation latency, tamper-detection rate, escalation count
-under fuzzing. Raw results in JSON under benchmarks/results; figures generated from them.
+under fuzzing. Raw results are JSON under benchmarks/results.
