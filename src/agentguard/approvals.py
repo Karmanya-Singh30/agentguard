@@ -88,7 +88,8 @@ class Approvals:
             return False
 
     def consume(self, call: ToolCall, token: str, pub: PublicKey, state: State,
-                now: dt.datetime | None = None, identity: ToolIdentity | None = None) -> bool:
+                now: dt.datetime | None = None, identity: ToolIdentity | None = None,
+                audience: str | None = None, max_lifetime: dt.timedelta | None = None) -> bool:
         """True only once per approval, and only if everything still holds at execution time."""
         try:
             bound = bound_hash(call, token, pub, identity)
@@ -96,7 +97,7 @@ class Approvals:
             if state.is_revoked(rids):
                 return False
             if not tokens.verify(token, pub, call.tool, flatten(call.args),
-                                 now or dt.datetime.now(UTC)):
+                                 now or dt.datetime.now(UTC), audience, max_lifetime):
                 return False
             t = _ts(now)
             self.db.execute("begin immediate")

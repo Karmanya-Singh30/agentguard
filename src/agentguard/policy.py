@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -42,6 +43,19 @@ class Rules:
     max_calls: int | None = None
     allowed_args: dict[str, frozenset[str]] | None = None  # tool -> permitted arg keys (undeclared => DENY)
     resolve_paths: bool = False  # opt-in realpath() on path-like args (follows symlinks)
+    audience: str | None = None  # this verifier's identity; token must carry the same audience
+    max_token_lifetime: dt.timedelta | None = dt.timedelta(hours=24)  # token expiry must be within now+this; None=off
+    approve_shell: bool = False  # shell-like tool names (is_shell_like) become APPROVE-by-default
+
+
+_SHELL_WORDS = frozenset({"sh", "bash", "zsh", "cmd", "powershell", "pwsh", "shell", "exec", "eval", "terminal",
+                          "command", "subprocess", "system"})
+
+
+def is_shell_like(tool: str) -> bool:
+    """Name heuristic (shortcut: renaming a tool evades it; list such tools in approve_tools too)."""
+    low = tool.lower()
+    return bool(_SHELL_WORDS & set(re.split(r"[^a-z0-9]+", low))) or "shell" in low or "bash" in low
 
 
 @dataclass(frozen=True)
@@ -79,7 +93,8 @@ class State:
 
 
 def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules,
-          now: dt.datetime | None, risk: RiskFn | None, registry: Any, identity: Any) -> Verdict:
+          now: dt.datetime | None, risk: RiskFn | None, registry: Any, identity: Any,
+          approvals: Any = None) -> Verdict:
     try:
         flat = flatten(call.args, rules.resolve_paths)
     except Unrepresentable as e:
@@ -97,10 +112,10 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
     if rules.allowed_args is not None and call.tool in rules.allowed_args \
             and not set(flat) <= rules.allowed_args[call.tool]:
         return Verdict(Decision.DENY, "undeclared argument", flat)
-    if not tokens.verify(token, pub, call.tool, flat, now):
+    if not tokens.verify(token, pub, call.tool, flat, now, rules.audience, rules.max_token_lifetime):
         return Verdict(Decision.DENY, "token does not authorize call", flat)
     layers = [Decision.ALLOW]
-    if call.tool in rules.approve_tools:
+    if call.tool in rules.approve_tools or (rules.approve_shell and is_shell_like(call.tool)):
         layers.append(Decision.APPROVE)
     if risk is not None:
         r = risk(ToolCall(call.tool, flat), rids[0])
@@ -108,25 +123,36 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
     final = combine(*layers)
     if final != Decision.DENY and rules.max_calls is not None and not state.consume(rids[0], rules.max_calls):
         return Verdict(Decision.DENY, "call budget exhausted", flat)  # APPROVE spends budget too (REVIEW-2 M2)
+    if (final == Decision.APPROVE and approvals is not None  # default deny: only a valid single-use approval loosens
+            and approvals.consume(call, token, pub, state, now, identity, rules.audience, rules.max_token_lifetime)):
+        return Verdict(Decision.ALLOW, "approved", flat)
     return Verdict(final, "ok" if final == Decision.ALLOW else "restricted by rule/risk", flat)
+
+
+_PUBLIC = {Decision.ALLOW: "ok", Decision.APPROVE: "approval required", Decision.DENY: "denied"}
 
 
 def evaluate(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules = Rules(),
              now: dt.datetime | None = None, risk: RiskFn | None = None, audit: Any = None,
-             registry: Any = None, identity: Any = None) -> Verdict:
+             registry: Any = None, identity: Any = None, approvals: Any = None) -> Verdict:
     """Total decision function. With `audit`, the decision is recorded BEFORE it is returned (write-ahead,
-    ADR-011); an audit failure turns the verdict into DENY."""
+    ADR-011); an audit failure turns the verdict into DENY.
+    `approvals` (approvals.Approvals, duck-typed): an APPROVE verdict becomes ALLOW only if it consumes a valid
+    single-use approval bound to this call; otherwise it stays APPROVE (caller must not execute).
+    Callers get only a generic reason; the specific one goes to the audit record."""
     try:
-        v = _core(call, token, pub, state, rules, now, risk, registry, identity)
+        v = _core(call, token, pub, state, rules, now, risk, registry, identity, approvals)
     except Exception:  # noqa: BLE001 - fail closed (REVIEW-2 M1)
         v = Verdict(Decision.DENY, "internal error", {})
+    detail = v.reason
+    v = Verdict(v.decision, _PUBLIC[v.decision], v.args)  # no deny-reason oracle (REVIEW-2)
     if audit is not None:
         try:
             ah = hashlib.sha256(repr(sorted(v.args.items())).encode()).hexdigest()
             audit.append({"type": "decision", "tool": call.tool, "decision": v.decision.name,
-                          "reason": v.reason, "args_sha256": ah})
+                          "reason": detail, "args_sha256": ah})
         except Exception:  # noqa: BLE001
-            return Verdict(Decision.DENY, "audit failure", v.args)
+            return Verdict(Decision.DENY, _PUBLIC[Decision.DENY], v.args)
     return v
 
 

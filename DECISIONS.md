@@ -93,3 +93,9 @@ Status of REVIEW-1 items previously marked resolved, stated honestly:
 - Still open: audience check/max expiry, deny-reason oracle, external "held-out traces written by someone else",
   per-template reporting as primary M2 output, symlink-safe default, Windows ADS/trailing-dot handling.
 - M4 benign set now includes whole-document forwards; thresholds recalibrated; see docs/BENCHMARKS.md.
+
+## ADR-016 (2026-12-07): hardening round after REVIEW-2
+- Approvals wired into `evaluate(approvals=)`: APPROVE becomes ALLOW only if a valid single-use bound approval is consumed; without an approvals object APPROVE stays APPROVE (caller must not execute). Consume runs after the budget check; any approvals error fails closed. Closes ADR-015 "approvals not wired".
+- Optional token audience checked against `Rules.audience`; `Rules.max_token_lifetime` (default 24h) caps remaining lifetime at verify time (tokens without an expiry fact are denied while the cap is on).
+- Deny reasons returned to callers are generic ("ok"/"approval required"/"denied"); detail goes to the audit record only. Timing side channel not addressed.
+- `Rules.approve_shell` is opt-in and name-heuristic; shell strings remain unconstrained. Still open: Windows ADS/trailing-dot paths, externally authored held-out traces, concurrent-approval test.

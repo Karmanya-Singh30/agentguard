@@ -7,7 +7,7 @@ audit log. There is no LLM in the decision path.
 ## Status and limits (read first)
 - **Early-stage research software. Not production-ready. No external security audit.**
 - It is an in-process Python library. There is no MCP gateway and no dashboard yet. An approval queue (`approvals.py`) and tool-identity
-  pinning (`identity.py`) exist as modules with tests but are NOT yet wired into `decide()` (see [docs/SECURITY.md](docs/SECURITY.md)).
+  pinning (`identity.py`) exist as modules with tests but are wired in via `evaluate(approvals=...)` (see [docs/SECURITY.md](docs/SECURITY.md) and ADR-016).
 - Tokens are bearer credentials (no key binding). Argument checks are string/prefix based; shell command
   strings cannot be constrained this way. No tool-identity binding yet.
 - Without an externally stored head anchor, anyone with write access to the audit file can rewrite it; verification needs the signing public key and checkpoints, and rollback to an earlier checkpoint is only detectable with the anchor.

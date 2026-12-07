@@ -9,6 +9,7 @@ from biscuit_auth import (
     Biscuit,
     BiscuitBuilder,
     BlockBuilder,
+    Check,
     Fact,
     KeyPair,
     PublicKey,
@@ -34,11 +35,17 @@ class Issuer:
     def public_key(self) -> PublicKey:
         return self.keypair.public_key
 
-    def mint(self, tools: list[str], expires: dt.datetime, agent: str = "agent") -> str:
+    def mint(self, tools: list[str], expires: dt.datetime, agent: str = "agent",
+             audience: str | None = None) -> str:
+        """`expiry` is also stored as an authority fact so verifiers can cap token lifetime.
+        With `audience`, the token only verifies at a verifier configured with that same audience."""
         b = BiscuitBuilder(
-            "agent({a}); check if time($t), $t < {exp};",
+            "agent({a}); expiry({exp}); check if time($t), $t < {exp};",
             {"a": agent, "exp": expires.astimezone(UTC)},
         )
+        if audience is not None:
+            b.add_fact(Fact("audience({a})", {"a": audience}))
+            b.add_check(Check("check if presented_audience({a})", {"a": audience}))
         for t in tools:
             b.add_fact(Fact("right({t})", {"t": t}))
         return b.build(self.keypair.private_key).to_base64()
@@ -82,18 +89,29 @@ def revocation_ids(token: str, public_key: PublicKey) -> list[str]:
 
 
 def verify(token: str, public_key: PublicKey, tool: str, args: dict,
-           now: dt.datetime | None = None) -> bool:
-    """True iff the token authorizes `tool` with `args` at `now`. Never raises on bad tokens."""
+           now: dt.datetime | None = None, audience: str | None = None,
+           max_lifetime: dt.timedelta | None = None) -> bool:
+    """True iff the token authorizes `tool` with `args` at `now`. Never raises on bad tokens.
+    `audience`: this verifier's identity; the token must carry the same audience fact.
+    `max_lifetime`: token expiry must be within now+max_lifetime (tokens without an `expiry` fact fail)."""
     try:
         bis = Biscuit.from_base64(token, public_key)
-        a = AuthorizerBuilder(
-            "allow if operation($o), right($o);", {}
-        )
+        t_now = (now or dt.datetime.now(UTC)).astimezone(UTC)
+        src, params = "allow if operation($o), right($o);", {}
+        if audience is not None:
+            src += " check if audience({aud});"
+            params["aud"] = audience
+        if max_lifetime is not None:
+            src += " check if expiry($e), $e <= {cut};"
+            params["cut"] = t_now + max_lifetime
+        a = AuthorizerBuilder(src, params)
+        if audience is not None:
+            a.add_fact(Fact("presented_audience({a})", {"a": audience}))
         lim = a.limits()  # default max_time is 1 ms: under CPU load it times out => spurious DENY
         lim.max_time = MAX_AUTH_TIME  # still bounded (DoS guard)
         a.set_limits(lim)
         a.add_fact(Fact("operation({o})", {"o": tool}))
-        a.add_fact(Fact("time({t})", {"t": (now or dt.datetime.now(UTC)).astimezone(UTC)}))
+        a.add_fact(Fact("time({t})", {"t": t_now}))
         for k, v in args.items():
             a.add_fact(Fact("arg({k}, {v})", {"k": k, "v": v}))
         a.build(bis).authorize()

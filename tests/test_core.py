@@ -213,3 +213,47 @@ def test_write_ahead_audit_and_audit_failure(env, tmp_path):
     class Broken:
         def append(self, rec): raise OSError("disk full")
     assert evaluate(ToolCall("read_file"), tok, iss.public_key, st_, audit=Broken()).decision == Decision.DENY
+
+
+def test_audience_and_max_lifetime():
+    iss = tokens.Issuer.new()
+    pub, s = iss.public_key, State()
+    call = ToolCall("read_file")
+    tok = iss.mint(["read_file"], EXP, audience="gw-a")
+    assert decide(call, tok, pub, s, Rules(audience="gw-a"))[0] == Decision.ALLOW
+    assert decide(call, tok, pub, s, Rules(audience="gw-b"))[0] == Decision.DENY
+    assert decide(call, tok, pub, s, Rules())[0] == Decision.DENY                    # bound token, verifier w/o audience
+    assert decide(call, iss.mint(["read_file"], EXP), pub, s, Rules(audience="gw-a"))[0] == Decision.DENY  # unbound token
+    assert decide(call, iss.mint(["read_file"], EXP), pub, s, Rules())[0] == Decision.ALLOW
+    long = iss.mint(["read_file"], dt.datetime.now(UTC) + dt.timedelta(days=30))
+    assert decide(call, long, pub, s, Rules())[0] == Decision.DENY                   # default 24h cap
+    assert decide(call, long, pub, s, Rules(max_token_lifetime=None))[0] == Decision.ALLOW
+    assert decide(call, long, pub, s, Rules(max_token_lifetime=dt.timedelta(days=31)))[0] == Decision.ALLOW
+    child = tokens.attenuate(tok, pub, tools=["read_file"])                          # attenuation keeps the binding
+    assert decide(call, child, pub, s, Rules(audience="gw-b"))[0] == Decision.DENY
+
+
+def test_deny_reasons_generic_detail_in_audit(env, tmp_path):
+    iss, st_, tok = env
+    from agentguard.policy import evaluate
+    lg = audit.AuditLog(tmp_path / "r.jsonl", Ed25519PrivateKey.generate(), 3)
+    recs = []
+    orig = lg.append
+    lg.append = lambda r: (recs.append(r), orig(r))[1]
+    st_.revoke(tokens.revocation_ids(tok, iss.public_key)[0])
+    v1 = evaluate(ToolCall("read_file"), tok, iss.public_key, st_, audit=lg)
+    v2 = evaluate(ToolCall("read_file"), "garbage", iss.public_key, st_, audit=lg)
+    v3 = evaluate(ToolCall("rm"), iss.mint(["read_file"], EXP), iss.public_key, st_, audit=lg)
+    assert v1.reason == v2.reason == v3.reason == "denied"
+    assert [r["reason"] for r in recs] == ["revoked", "invalid token", "token does not authorize call"]
+
+
+def test_shell_like_approve_flag(env):
+    iss, st_, _ = env
+    tok = iss.mint(["bash", "fs/run_shell_command", "read_file", "execute_query"], EXP)
+    off, on = Rules(), Rules(approve_shell=True)
+    for t in ("bash", "fs/run_shell_command"):
+        assert decide(ToolCall(t), tok, iss.public_key, st_, off)[0] == Decision.ALLOW
+        assert decide(ToolCall(t), tok, iss.public_key, st_, on)[0] == Decision.APPROVE
+    for t in ("read_file", "execute_query"):
+        assert decide(ToolCall(t), tok, iss.public_key, st_, on)[0] == Decision.ALLOW

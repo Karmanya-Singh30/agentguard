@@ -119,3 +119,42 @@ def test_only_exact_args_consume(env, a, b):
     rid = ap.request(ToolCall("fs/send_email", a), tok, pub, T0)
     ap.resolve(rid, "alice", True, T0)
     assert ap.consume(ToolCall("fs/send_email", b), tok, pub, st_, T0) is (a == b)
+
+
+def test_evaluate_wired_approvals(env):
+    from agentguard.policy import Decision, Rules, evaluate
+    pub, tok, st_, ap = env
+    r = Rules(approve_tools=frozenset({CALL.tool}))
+    ev = lambda call=CALL, a=ap, **kw: evaluate(call, tok, pub, st_, r, T0, approvals=a, **kw).decision
+    assert ev() == Decision.APPROVE                       # no approval -> default deny
+    assert evaluate(CALL, tok, pub, st_, r, T0).decision == Decision.APPROVE  # no approvals object -> never ALLOW
+    rid = ap.request(CALL, tok, pub, T0)
+    assert ev() == Decision.APPROVE                       # pending
+    ap.resolve(rid, "alice", True, T0)
+    assert ev(ToolCall(CALL.tool, {"to": "evil@x.io", "n": 1})) == Decision.APPROVE  # bound to args
+    assert ev() == Decision.ALLOW
+    assert ev() == Decision.APPROVE                       # single use
+    # DENY still wins: approved call with a risk layer saying DENY, or revoked token
+    approved(env)
+    assert evaluate(CALL, tok, pub, st_, r, T0, risk=lambda c, rid: Decision.DENY, approvals=ap).decision == Decision.DENY
+    st_.revoke(tokens.revocation_ids(tok, pub)[0])
+    assert ev() == Decision.DENY
+
+
+def test_approval_not_spent_when_budget_exhausted(env):
+    from agentguard.policy import Decision, Rules, evaluate
+    pub, tok, st_, ap = env
+    r = Rules(approve_tools=frozenset({CALL.tool}), max_calls=1)
+    evaluate(ToolCall(CALL.tool, {"x": 1}), tok, pub, st_, r, T0)  # burns the only budget unit
+    approved(env)
+    assert evaluate(CALL, tok, pub, st_, r, T0, approvals=ap).decision == Decision.DENY
+    assert ap.consume(CALL, tok, pub, st_, T0) is True  # approval still intact
+
+
+def test_approvals_broken_fails_closed(env):
+    from agentguard.policy import Decision, Rules, evaluate
+    pub, tok, st_, _ = env
+    class Bad:
+        def consume(self, *a, **k): raise RuntimeError("x")
+    r = Rules(approve_tools=frozenset({CALL.tool}))
+    assert evaluate(CALL, tok, pub, st_, r, T0, approvals=Bad()).decision == Decision.DENY
