@@ -1,0 +1,14 @@
+{
+  "name": "agentguard",
+  "description": "The AgentGuard plugin for Claude Code.",
+  "owner": {
+    "name": "Karmanya-Singh30"
+  },
+  "plugins": [
+    {
+      "name": "agentguard",
+      "source": "./plugin",
+      "description": "Records, asks before, or denies risky tool calls. Starts in watch mode."
+    }
+  ]
+}

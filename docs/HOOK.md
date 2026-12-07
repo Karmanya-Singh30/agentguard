@@ -11,6 +11,8 @@ the hook in enforce mode, in a throwaway folder. It costs nothing and shell comm
 scripted to include risky ones, so it shows the mechanism, not how often a model misbehaves.
 
 ## Set up
+There is also a [plugin](PLUGIN.md). This page is the manual setup, which can block when the guard is missing.
+
 Needs [uv](https://docs.astral.sh/uv/) (or pipx), git and Claude Code. One line installs the `agentguard` command:
 
 ```

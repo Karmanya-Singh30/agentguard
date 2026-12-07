@@ -1,0 +1,10 @@
+{
+  "name": "agentguard",
+  "version": "0.1.0",
+  "description": "A local guard for tool calls: a hook plus a skill. Research prototype, not a security boundary.",
+  "author": {
+    "name": "Karmanya-Singh30"
+  },
+  "homepage": "https://karmanya-singh30.github.io/agentguard/",
+  "repository": "https://github.com/Karmanya-Singh30/agentguard"
+}

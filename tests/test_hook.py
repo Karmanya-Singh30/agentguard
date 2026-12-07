@@ -212,6 +212,43 @@ def test_garbage_input_and_tampered_log_fail(setup):
     assert call(home, "Bash", project, command="ls").returncode == 2
 
 
+def test_plugin_hook_sets_up_once_and_never_repairs(tmp_path):
+    home = tmp_path / "deep" / ".agentguard"
+    event = json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}, "cwd": str(tmp_path)})
+    with ThreadPoolExecutor(4) as pool:  # parallel first calls
+        results = list(pool.map(lambda _: run(home, "hook", stdin=event), range(4)))
+    assert [(r.returncode, r.stdout) for r in results] == [(0, "")] * 4  # watch mode: record only
+    assert "4 calls" in run(home, "report").stdout
+    enforce(home)
+    assert decision(run(home, "hook", stdin=event)) == "ask"
+    assert run(home, "hook", stdin="not json").returncode == 2
+    (home / "policy.toml").unlink()  # a half-deleted folder is not quietly reset to watch mode
+    assert run(home, "hook", stdin=event).returncode == 2
+
+
+def test_removing_the_plugin_or_tool_is_denied(setup):
+    home, project = setup
+    enforce(home)
+    for cmd in ("claude plugin disable agentguard", "claude plugin uninstall agentguard@agentguard",
+                "claude plugin marketplace remove agentguard", "cd x && claude plugin disable --all",
+                "uv tool uninstall agentguard"):
+        assert decision(call(home, "Bash", project, command=cmd)) == "deny", cmd
+    assert decision(call(home, "Bash", project, command="claude plugin list")) is None
+    assert decision(call(home, "Bash", project, command="uv tool upgrade agentguard")) is None
+    cached = Path.home() / ".claude/plugins/cache/agentguard/agentguard/0.1.0/hooks/hooks.json"
+    assert decision(call(home, "Edit", project, file_path=str(cached))) in ("ask", "deny")
+
+
+def test_status_sees_the_plugin(setup, monkeypatch, capsys):
+    home, project = setup
+    (project / ".claude").mkdir(exist_ok=True)
+    (project / ".claude" / "settings.json").write_text('{"enabledPlugins": {"agentguard@agentguard": true}}')
+    monkeypatch.setenv("AGENTGUARD_HOME", str(home))
+    monkeypatch.chdir(project)
+    status()
+    assert "the plugin" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("text", ["not json", "[]"])
 def test_status_survives_a_bad_settings_file(setup, monkeypatch, capsys, text):
     home, project = setup

@@ -1,0 +1,20 @@
+{
+  "description": "AgentGuard checks each tool call. Needs the agentguard command (docs/PLUGIN.md).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agentguard",
+            "args": [
+              "hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

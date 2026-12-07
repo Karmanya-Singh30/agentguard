@@ -1,6 +1,7 @@
 """Claude Code PreToolUse hook (docs/HOOK.md).
 
     python -I -m agentguard.hook            read one hook event on stdin and answer it
+    agentguard hook                         the same, for the plugin; sets up on first use
     python -I -m agentguard.hook init       create the policy and signing key, print the settings snippet
     python -I -m agentguard.hook report     verify the logs and count decisions
     python -I -m agentguard.hook wrong ID   mark a listed ask/deny as a false block
@@ -19,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -173,14 +175,37 @@ def handle(event: dict) -> dict | None:
                                    "permissionDecisionReason": f"AgentGuard: {why or 'denied'}"}}
 
 
-def init() -> None:
-    h = home()
+def _create(h: Path) -> None:
+    """Write whatever is missing: the default (watch mode) policy and a signing key."""
     h.mkdir(parents=True, exist_ok=True)
     if not (h / "policy.toml").exists():
         (h / "policy.toml").write_bytes(Path(__file__).with_name("default_policy.toml").read_bytes())
     if not (h / "audit.key").exists():
         raw = Ed25519PrivateKey.generate().private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
         (h / "audit.key").write_bytes(raw)
+
+
+def first_run() -> None:
+    """The plugin has no `init` step. Only a missing folder is set up: a half-deleted one still blocks.
+    Built aside and renamed, so parallel first calls never see a folder without its files."""
+    h = home()
+    if h.exists():
+        return
+    h.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(dir=h.parent, prefix=".agentguard-new-"))
+    try:
+        _create(tmp)
+        os.rename(tmp, h)
+    except OSError:
+        if not h.exists():  # not just another call winning the race
+            raise
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def init() -> None:
+    h = home()
+    _create(h)
     entry = {"type": "command", "command": sys.executable.replace("\\", "/"),
              "args": ["-I", "-m", "agentguard.hook"], "timeout": 30, "onFailure": "block"}
     print(f"policy: {h / 'policy.toml'}\nAdd to a Claude Code settings.json:")
@@ -241,8 +266,11 @@ def status() -> None:
     found = []
     for f in (f for f in files if f.is_file()):
         try:
-            if "agentguard.hook" in json.dumps(json.loads(f.read_text("utf-8-sig")).get("hooks", {}).get("PreToolUse")):
+            settings = json.loads(f.read_text("utf-8-sig"))
+            if "agentguard.hook" in json.dumps(settings.get("hooks", {}).get("PreToolUse")):
                 found.append(str(f))
+            if settings.get("enabledPlugins", {}).get("agentguard@agentguard"):
+                found.append(f"the plugin, enabled in {f}")
         except (ValueError, AttributeError):
             print(f"warning: could not read {f}")
     print("hooked by: " + (", ".join(found) if found else "nothing for this folder, so it is not running here"))
@@ -262,7 +290,9 @@ def main(argv: list[str]) -> int:
         elif len(argv) == 2 and argv[0] == "wrong":
             record({"type": "wrong", "ts": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
                     "ref": argv[1]})
-        elif not argv:
+        elif argv in ([], ["hook"]):
+            if argv:
+                first_run()
             out = handle(json.loads(sys.stdin.buffer.read()))
             if out:
                 print(json.dumps(out))
@@ -271,7 +301,7 @@ def main(argv: list[str]) -> int:
             return 2
         return 0
     except BaseException as e:  # noqa: BLE001 - exit 2 is the only exit code that blocks
-        what = "error" if argv else "blocked this call, the hook failed"
+        what = "error" if argv not in ([], ["hook"]) else "blocked this call, the hook failed"
         print(f"AgentGuard {what}: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 

@@ -23,12 +23,17 @@ command = '\.agentguard|\.claude[\\/](settings|hooks)'
 decision = "ask"
 reason = "editing the guard's source"
 tools = 'Write|Edit|MultiEdit'
-path = '/(src|site-packages)/agentguard/|/guard\.cmd$'
+path = '/(src|site-packages)/agentguard/|/guard\.cmd$|/\.claude/plugins/.*agentguard'
 
 [[rule]]
 decision = "deny"
 reason = "turning the guard down or off"
 command = '''(?:^|[;&|(\n]|\bcmd(\.exe)?\s+/[ck]|\benv(\s+-\S+(\s+\w+)?)*|\b\w+=\S*)\s*["']?(\S*[\\/])?(agent)?guard(\.cmd|\.exe)?["']?\s+["']?(off|watch)\b|agentguard\.hook["']?\s+["']?(off|watch)\b'''
+
+[[rule]]
+decision = "deny"
+reason = "removing the guard"
+command = '''(?:^|[;&|(\n])\s*(claude(\.cmd|\.exe)?\s+plugins?\s+(disable|uninstall|remove|marketplace\s+(remove|rm))|uv(\.exe)?\s+tool\s+(uninstall|remove))\b[^;&|\n]*(agentguard|\s--all\b|\s-a\b)'''
 
 [[rule]]
 decision = "ask"

@@ -20,6 +20,8 @@ audit log. There is no LLM in the decision path.
   no novelty is claimed.
 
 ## Use it with Claude Code
+As a plugin (hook plus a skill): [docs/PLUGIN.md](docs/PLUGIN.md). Or by hand:
+
 Website: <https://karmanya-singh30.github.io/agentguard/>
 
 ```
