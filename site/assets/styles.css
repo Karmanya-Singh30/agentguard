@@ -322,3 +322,5 @@ h2 { font-size: clamp(1.8rem, 1.2rem + 2.4vw, 3rem); letter-spacing: -0.025em; }
 .mini-chain li { width: 9px; height: 9px; background: var(--muted); border-radius: 1px; }
 .mini-chain li + li { margin-left: 14px; position: relative; }
 .mini-chain li + li::before { content: ""; position: absolute; right: 100%; top: 4px; width: 14px; height: 1px; background: var(--line); }
+/* "prompt-injected" cannot break, so very narrow screens need a smaller headline */
+@media (max-width: 400px) { .hero h1 { font-size: clamp(1.25rem, 8vw, 2.125rem); } }
