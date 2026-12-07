@@ -10,8 +10,7 @@ audit log. There is no LLM in the decision path.
   pinning (`identity.py`) exist as modules with tests but are NOT yet wired into `decide()` (see [docs/SECURITY.md](docs/SECURITY.md)).
 - Tokens are bearer credentials (no key binding). Argument checks are string/prefix based; shell command
   strings cannot be constrained this way. No tool-identity binding yet.
-- A holder of the audit checkpoint key can rewrite the log; tail truncation is only detectable with an
-  externally supplied head anchor.
+- Without an externally stored head anchor, anyone with write access to the audit file can rewrite it; verification needs the signing public key and checkpoints, and rollback to an earlier checkpoint is only detectable with the anchor.
 - All benchmark numbers below come from **synthetic, project-authored traces**, not an external benchmark
   and not real agents. The adaptive (content-aware) layer **fails completely on obfuscated exfiltration**.
 - The feature set overlaps existing work (see [docs/research/competitors.md](docs/research/competitors.md));
@@ -118,7 +117,7 @@ construction. **Obfuscated (reversed-text) exfiltration is not caught by the tai
 and slow-drip attacks leak before the threshold trips. This is a mechanism check, not evidence of
 generalization.
 
-**Latency**: the earlier figures (decision p50 0.327 ms) predate the fix for Biscuit's 1 ms authorizer limit; the post-fix rerun was taken under CPU load (p50 1.5 ms) and is not valid. Remeasure on an idle machine before quoting.
+**Latency** (in-process, one host, idle machine, after the Biscuit time-limit fix; not a distributed figure): decision p50 0.23 ms, p99 0.506 ms (n=2000); revocation (two SQLite connections, no cache) p50 2.228 ms, max 9.825 ms (n=50).
 
 ## Docs
 [PROJECT.md](PROJECT.md) · [DECISIONS.md](DECISIONS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·

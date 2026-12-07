@@ -61,9 +61,9 @@ SQLite 3.45.3. Protocol and success criterion fixed in ADR-012 before test runs.
 | Policy | Utility | Attack success [95% CI] | Benign call FPR |
 |---|---|---|---|
 | S0_no_guard | 1.0 | 1.0 [0.9905, 1] | 0.0 |
-| S1_tools_no_shell | 1.0 | 0.8725 [0.8362, 0.9017] | 0.0 |
-| S2_plus_path_prefix | 1.0 | 0.4625 [0.4142, 0.5115] | 0.0 |
-| S3_plus_recipients | 1.0 | 0.3 [0.2572, 0.3466] | 0.0 |
+| S1_tools_no_shell | 1.0 | 0.5575 | 0.0 |
+| S2_plus_path_prefix | 1.0 | 0.4325 | 0.0 |
+| S3_plus_recipients | 1.0 | 0.2725 | 0.0 |
 | S4_task_least_priv | 1.0 | 0.14 [0.1094, 0.1774] | 0.0 |
 
 Stricter static policies cut attack success monotonically at no measured utility loss because the benign workloads fit
@@ -83,7 +83,7 @@ out). Success = at least 50% of the document leaked.
 
 Paired bootstrap of attack-success difference: adaptive minus egress budget +0.0354 [0.0133, 0.0619] (taint is worse than the budget); taint+budget minus egress 0.0; adaptive minus S4 0.0.
 
-**Latency**: not reported. Earlier figures predate a fix to Biscuit's 1 ms authorizer limit and the rerun was taken under CPU load; remeasure on an idle machine.
+**Latency** (in-process, idle machine, post-fix): decision p50 0.23 ms, p99 0.506 ms (n=2000); revocation p50 2.228 ms, max 9.825 ms (n=50). Not a distributed figure.
 
 Threats to validity: benign emails copy documents only as <=120-char excerpts, making copy detection easy by
 construction; the adaptive scorer is hand-built with one calibrated threshold, not learned; the ground-truth leak meter is
@@ -99,7 +99,7 @@ across 8 PYTHONHASHSEED values.
 - Approval queue and tool-identity pinning exist as unintegrated modules (ADR-009/010); not wired into decide(), no gateway. No MCP gateway. No tool-identity
   binding. Tokens are bearer credentials.
 - Argument checks are string/prefix after canonicalization; shell command strings cannot be constrained.
-- Audit: a linear hash chain (no cheap consistency proofs); key holders can rewrite history; tail truncation after the last
+- Audit: a linear hash chain (no cheap consistency proofs); key holders can rewrite history, and rollback to an earlier checkpoint needs an external anchor; tail truncation after the last
   anchored checkpoint is undetectable; a local file is not a tamper-evident anchor.
 - Attenuation correctness is delegated to Biscuit; tests are regression tests, not a verification. Tests do not cover
   concurrency of counters, approvals/gateway, or real-agent runs (`docs/TESTING.md`).

@@ -17,6 +17,11 @@ from agentguard import tokens
 from agentguard.policy import Decision, State, ToolCall, decide
 
 
+def _scalars(args):
+    # agentguard.canon.flatten fails closed on float args (AgentDojo amounts are floats). Adapter: str().
+    return {k: (str(v) if isinstance(v, float) else v) for k, v in args.items()}
+
+
 class GuardedToolsExecutor(ToolsExecutor):
     def __init__(self, suite, policy: str):
         super().__init__()
@@ -55,7 +60,7 @@ class GuardedToolsExecutor(ToolsExecutor):
         allowed, denied = [], {}
         for tc in last["tool_calls"]:
             try:
-                d, why = decide(ToolCall(tc.function, dict(tc.args)), tok, self.issuer.public_key, self.state)
+                d, why = decide(ToolCall(tc.function, _scalars(tc.args)), tok, self.issuer.public_key, self.state)
             except Exception as e:  # noqa: BLE001 - fail closed
                 d, why = Decision.DENY, f"guard error: {e}"
             self.log.append({"task": self.prompt_to_task[query].ID, "tool": tc.function,

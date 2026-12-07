@@ -42,7 +42,7 @@ flowchart LR
 | Token theft / replay | short expiry, audience check, revocation | bearer token; bind to key later |
 | Delegation widening | Biscuit attenuation + fuzz test | library bugs |
 | Revocation bypass | check all block ids each call | cache staleness = measured latency |
-| Audit tampering | hash chain + signed checkpoints + external anchor | key holder can rewrite local log |
+| Audit tampering | hash chain + signed checkpoints + external anchor | without an external anchor, file write access allows rewrite/rollback (forgery needs the signing key) |
 | Approval fatigue / spoofing | summarize args, default deny, rate limit | human error |
 | Risk model evasion/poisoning | tighten-only; never grants | adversary degrades utility |
 | Gateway bypass (agent talks to tool directly) | out of scope; deployment must remove direct creds | documented |

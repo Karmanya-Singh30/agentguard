@@ -314,13 +314,13 @@
   },
   "decision_latency": {
     "n": 2000,
-    "p50_ms": 1.466,
-    "p99_ms": 23.632,
-    "mean_ms": 2.39
+    "p50_ms": 0.23,
+    "p99_ms": 0.506,
+    "mean_ms": 0.249
   },
   "revocation_latency": {
     "trials": 50,
-    "p50_ms": 8.352,
-    "max_ms": 12.108
+    "p50_ms": 2.228,
+    "max_ms": 9.825
   }
 }
