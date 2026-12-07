@@ -332,7 +332,8 @@ function drawSteps() {
 /* ---------- loop ---------- */
 const POSTER = (CALLS.length-1)*D + 2.9; // allowed attack just recorded, its label showing
 let t = 4*D + 2.15, paused = false, seen = true, lost = false, raf = 0, last = 0;
-const isStill = () => calm.matches || phone.matches;
+const touch = matchMedia("(pointer: coarse)"); // a narrow desktop window still animates
+const isStill = () => calm.matches || (phone.matches && touch.matches);
 function tick(now) {
   t = (t + Math.min(.05, (now - last)/1000)) % TOTAL; last = now; draw(t);
   raf = requestAnimationFrame(tick);
