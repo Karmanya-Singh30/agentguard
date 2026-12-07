@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from agentguard.hook import status
+
 SRC = str(Path(__file__).parents[1] / "src")
 
 
@@ -206,3 +208,14 @@ def test_garbage_input_and_tampered_log_fail(setup):
     log.write_bytes(log.read_bytes().replace(b'"ALLOW"', b'"DENY"'))
     assert run(home, "report").returncode == 1
     assert call(home, "Bash", project, command="ls").returncode == 2
+
+
+@pytest.mark.parametrize("text", ["not json", "[]"])
+def test_status_survives_a_bad_settings_file(setup, monkeypatch, capsys, text):
+    home, project = setup
+    (project / ".claude").mkdir(exist_ok=True)
+    (project / ".claude" / "settings.local.json").write_text(text, encoding="utf-8")
+    monkeypatch.setenv("AGENTGUARD_HOME", str(home))
+    monkeypatch.chdir(project)
+    status()
+    assert "could not read" in capsys.readouterr().out

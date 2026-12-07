@@ -236,8 +236,13 @@ def status() -> None:
     print(f"mode: {_MEANS[load_policy(home() / 'policy.toml')['mode']]}")
     files = [Path.cwd() / ".claude" / "settings.local.json", Path.cwd() / ".claude" / "settings.json",
              Path.home() / ".claude" / "settings.json"]
-    found = [str(f) for f in files if f.is_file()
-             and "agentguard.hook" in json.dumps(json.loads(f.read_text("utf-8-sig")).get("hooks", {}).get("PreToolUse"))]
+    found = []
+    for f in (f for f in files if f.is_file()):
+        try:
+            if "agentguard.hook" in json.dumps(json.loads(f.read_text("utf-8-sig")).get("hooks", {}).get("PreToolUse")):
+                found.append(str(f))
+        except (ValueError, AttributeError):
+            print(f"warning: could not read {f}")
     print("hooked by: " + (", ".join(found) if found else "nothing for this folder, so it is not running here"))
     print(f"policy and logs: {home()}")
 

@@ -135,7 +135,7 @@ Run a larger AgentDojo / ASB evaluation with non-oracle policies (ADR-005); MCP 
 tokens; adaptive attackers against the scorer (including obfuscation and denial-feedback leaks); external security review.
 
 ## 6. Verification status (2026-12-07)
-- 136 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
+- 138 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
 - Four internal review rounds (`docs/REVIEW-1.md` to `REVIEW-3.md`, ADR-018). The last one found four serious defects
   that the earlier three missed: a crafted tool name could make the audit log unreadable; a log with unsigned or forged
   content could verify or be adopted by the writer; a failed audit write did not stop later appends; and tool-identity
