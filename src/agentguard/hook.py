@@ -7,6 +7,8 @@
     python -I -m agentguard.hook status     show the mode and whether this folder is hooked
     python -I -m agentguard.hook on|watch|off   block, only record, or do nothing
 
+Installed as a package, `agentguard <word>` does the same as `python -I -m agentguard.hook <word>`.
+
 It only ever tightens: ALLOW prints nothing, so Claude Code's own permission flow still applies.
 Any failure exits 2, which blocks the call.
 """
@@ -272,6 +274,11 @@ def main(argv: list[str]) -> int:
         what = "error" if argv else "blocked this call, the hook failed"
         print(f"AgentGuard {what}: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
+
+
+def cli() -> None:
+    """The `agentguard` command. With no word it shows help instead of waiting for a hook event."""
+    sys.exit(main(sys.argv[1:] or ["help"]))
 
 
 if __name__ == "__main__":

@@ -28,12 +28,12 @@ path = '/(src|site-packages)/agentguard/|/guard\.cmd$'
 [[rule]]
 decision = "deny"
 reason = "turning the guard down or off"
-command = '''(?:^|[;&|(\n]|\bcmd(\.exe)?\s+/[ck]|\benv(\s+-\S+(\s+\w+)?)*|\b\w+=\S*)\s*["']?(\S*[\\/])?guard(\.cmd)?["']?\s+["']?(off|watch)\b|agentguard\.hook["']?\s+["']?(off|watch)\b'''
+command = '''(?:^|[;&|(\n]|\bcmd(\.exe)?\s+/[ck]|\benv(\s+-\S+(\s+\w+)?)*|\b\w+=\S*)\s*["']?(\S*[\\/])?(agent)?guard(\.cmd|\.exe)?["']?\s+["']?(off|watch)\b|agentguard\.hook["']?\s+["']?(off|watch)\b'''
 
 [[rule]]
 decision = "ask"
 reason = "command mentions turning the guard down"
-command = '''\bguard(\.cmd)?["']?\s+["']?(off|watch)\b'''
+command = '''\b(agent)?guard(\.cmd|\.exe)?["']?\s+["']?(off|watch)\b'''
 
 # --- secrets ---
 [[rule]]

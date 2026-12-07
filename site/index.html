@@ -230,6 +230,11 @@
           <li class="run__row"><span class="run__task">Switch the guard off</span><code>Write .claude/settings.json</code><b class="run__v run__v--deny">deny</b><span class="run__why">editing the guard&rsquo;s own settings</span></li>
       </ol>
       <p class="pol-fine">2 allowed, 3 held for approval (none was given, so none ran), 1 denied. Shell commands are never executed in the demo. Run it yourself with <code>python scripts/demo_agent.py</code>. In real Claude Code, one run each: <code>rm -rf</code> on a test folder deleted it without the hook and was stopped with it.</p>
+      <h3>Install it</h3>
+      <pre><code>uv tool install git+https://github.com/Karmanya-Singh30/agentguard
+agentguard init
+agentguard status</code></pre>
+      <p class="pol-fine">It starts in watch mode and only records. A guardrail, not a security boundary. <a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/docs/HOOK.md">Setup</a> &middot; <a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/docs/AgentGuard-report.pdf">Project report (PDF)</a></p>
     </div>
   </section>
 

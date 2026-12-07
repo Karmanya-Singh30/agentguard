@@ -31,7 +31,7 @@ Phase 0 found overlapping work (AEGIS, Permit.io, agentgateway). Do not claim no
 for the feature set. See PROJECT.md.
 
 ## ADR-007 Project location (2026-12-07)
-D:\Dev\Projects\agentguard (matches existing project folders; C: has 21 GB free).
+Kept alongside the other local projects.
 
 ## Review-1 resolutions (2026-12-07; see docs/REVIEW-1.md)
 

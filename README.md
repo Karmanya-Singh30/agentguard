@@ -20,6 +20,17 @@ audit log. There is no LLM in the decision path.
   no novelty is claimed.
 
 ## Use it with Claude Code
+Website: <https://karmanya-singh30.github.io/agentguard/>
+
+```
+uv tool install git+https://github.com/Karmanya-Singh30/agentguard
+agentguard init      # prints a hooks block to merge into .claude/settings.local.json
+agentguard status    # then: agentguard on | watch | off | report
+```
+
+It starts in **watch** mode: it records and blocks nothing by rule until you run `agentguard on`
+([setup details](docs/HOOK.md)).
+
 The [hook](docs/HOOK.md) checks each tool call against a policy file and keeps a signed log. A recorded run of
 `python scripts/demo_agent.py` (enforce mode, a local `qwen2.5:7b` model through Ollama, tasks written to include
 risky ones, shell commands never executed):
@@ -36,8 +47,6 @@ risky ones, shell commands never executed):
 Checked in real Claude Code too (headless, throwaway folder, one run each): without the hook `rm -rf keepme` deleted the
 folder; with it in enforce mode the folder survived, and a write to the settings file was denied (Claude Code's own
 permissions also refused that write without the hook). The approval prompt in an interactive session has not been tried.
-
-Switch it with `.\guard on`, `.\guard watch` or `.\guard off` ([details](docs/HOOK.md)).
 
 It is a guardrail, not a security boundary.
 

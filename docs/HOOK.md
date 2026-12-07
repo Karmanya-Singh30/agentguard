@@ -11,6 +11,17 @@ the hook in enforce mode, in a throwaway folder. It costs nothing and shell comm
 scripted to include risky ones, so it shows the mechanism, not how often a model misbehaves.
 
 ## Set up
+Needs [uv](https://docs.astral.sh/uv/) (or pipx), git and Claude Code. One line installs the `agentguard` command:
+
+```
+uv tool install git+https://github.com/Karmanya-Singh30/agentguard
+agentguard init
+```
+
+`init` prints a `hooks` block; merge it as described below. Then `agentguard status`, `agentguard on`, `watch`, `off`
+and `report` work from any folder. Uninstall: remove the block, then `uv tool uninstall agentguard`.
+
+### From a clone
 From the repository, install a copy for the hook (not `-e`: with an editable install, a half-saved source file blocks
 every tool call in any session using the hook), then:
 

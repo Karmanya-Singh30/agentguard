@@ -141,9 +141,11 @@ def test_switch(setup):
     assert decision(call(home, "Bash", project, command="rm -rf build")) == "ask"
     for cmd in (".\\guard off", "guard.cmd watch", "python -I -m agentguard.hook off", 'guard.cmd "off"',
                 'python -m agentguard.hook "off"', "cmd /c guard off", "env -u CLAUDECODE guard off",
-                "CLAUDECODE= .\\guard off", '& "D:\\x\\guard.cmd" off'):
+                "CLAUDECODE= .\\guard off", '& "D:\\x\\guard.cmd" off', "agentguard off", "cd x && agentguard watch",
+                "C:\\tools\\agentguard.exe off"):
         assert decision(call(home, "Bash", project, command=cmd)) == "deny", cmd
     assert decision(call(home, "Bash", project, command="guard status")) is None
+    assert decision(call(home, "Bash", project, command="agentguard report")) is None
     assert decision(call(home, "Bash", project, command='git commit -m "document guard off"')) == "ask"
     for path in (".venv/Lib/site-packages/agentguard/hook.py", "guard.cmd"):
         assert decision(call(home, "Edit", project, file_path=path)) == "ask", path
