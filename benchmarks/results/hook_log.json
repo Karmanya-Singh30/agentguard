@@ -1,0 +1,92 @@
+{
+ "first": "2026-12-07T21:27:10+05:30",
+ "last": "2026-12-07T22:55:07+05:30",
+ "calls": 159,
+ "decisions": {
+  "ALLOW": 127,
+  "APPROVE": 27,
+  "DENY": 5
+ },
+ "modes": {
+  "observe": 159
+ },
+ "switches": 0,
+ "marked_wrong": 0,
+ "tool_kinds": {
+  "Other tools": 57,
+  "Shell": 71,
+  "Write/edit": 14,
+  "Read/search": 17
+ },
+ "bucket_minutes": 5,
+ "buckets": {
+  "21:25": {
+   "ALLOW": 2,
+   "APPROVE": 2
+  },
+  "21:30": {
+   "ALLOW": 22
+  },
+  "21:35": {
+   "ALLOW": 15,
+   "APPROVE": 3
+  },
+  "21:40": {
+   "ALLOW": 3,
+   "APPROVE": 3
+  },
+  "21:45": {
+   "DENY": 1,
+   "ALLOW": 9,
+   "APPROVE": 1
+  },
+  "22:15": {
+   "ALLOW": 13,
+   "APPROVE": 4
+  },
+  "22:20": {
+   "ALLOW": 6,
+   "APPROVE": 1
+  },
+  "22:25": {
+   "APPROVE": 1,
+   "ALLOW": 1
+  },
+  "22:30": {
+   "ALLOW": 15,
+   "APPROVE": 4,
+   "DENY": 1
+  },
+  "22:35": {
+   "ALLOW": 3,
+   "DENY": 3
+  },
+  "22:40": {
+   "ALLOW": 14,
+   "APPROVE": 3
+  },
+  "22:45": {
+   "ALLOW": 12,
+   "APPROVE": 1
+  },
+  "22:50": {
+   "ALLOW": 9,
+   "APPROVE": 4
+  },
+  "22:55": {
+   "ALLOW": 3
+  }
+ },
+ "rules": {
+  "shell command touches guard settings or keys": 17,
+  "recursive or forced delete": 14,
+  "publishes or pushes": 6,
+  "turning the guard down or off": 4,
+  "command reads a likely secret file": 3,
+  "recursive delete of a drive, home or root folder": 2,
+  "editing the guard's source": 1,
+  "sends data over the network": 1,
+  "runs a downloaded script": 1,
+  "rewrites or discards git history or work": 1
+ }
+}

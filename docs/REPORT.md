@@ -1,5 +1,7 @@
 # AgentGuard: deterministic capability-based authorization for agent tool calls (final project report)
 
+IEEE-style version with diagrams, graphs and the log history: [AgentGuard-report.pdf](AgentGuard-report.pdf).
+
 Status: not peer reviewed and not externally audited. Early-stage research software.
 All quantitative results are on **synthetic, project-authored traces** (`benchmarks/results/m2.json`, `m4.json`;
 `docs/BENCHMARKS.md`). They do not describe real agents or any external benchmark.
