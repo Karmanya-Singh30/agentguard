@@ -11,7 +11,8 @@ the model: Biscuit capability tokens with offline attenuation, one deterministic
 layer wins, risk can only tighten), SQLite-backed revocation and call budgets, and a hash-chained audit log with signed
 checkpoints. We report two checks on synthetic traces. A sweep of static policies lowers attack success from 1.0 (no
 guard) to 0.14 (oracle task least-privilege, built from knowledge of each task) at no utility loss on these templates. On a content-bearing, held-out split (benign set and scorer revised after review, so post hoc), a
-cumulative copy-detection layer gives no measurable improvement over static least privilege (0.9204 both) once legitimate whole-document forwards are in the benign set, and an egress budget helps only slightly (0.885). An earlier, more favourable result came from an unrealistic benign set and a scorer that read only two fields; it is withdrawn. We do not claim novelty, generalization, or
+cumulative copy-detection layer gives no measurable improvement over static least privilege (0.9204 both) once legitimate whole-document forwards are in the benign set, and an egress budget helps only slightly (0.885). An earlier, more favourable result came from an unrealistic benign set and a scorer that read only two fields; it is withdrawn. A hook for Claude Code (section 3.1) puts a small policy in front of a real agent's tool calls; its evidence is a
+few single runs, not an evaluation. We do not claim novelty, generalization, or
 production readiness.
 
 ## 1. Background
@@ -90,7 +91,32 @@ independent of the scorer but templates are authored by the same project; the on
 banking feasibility run (18 matched pairs, oracle policies, no risk layer; `docs/AGENTDOJO.md`). An earlier run showed 0.7277
 for the egress row; the cause was Biscuit's default 1 ms authorization limit, since fixed (ADR-015).
 
+### 3.1 Claude Code hook (real agent; single runs, not an evaluation)
+Design (ADR-019, `docs/HOOK.md`): one process per tool call; rules from a policy file reach the decision function as its
+tighten-only risk layer; an ALLOW prints nothing, so Claude Code's own permissions still apply; any failure of the hook
+blocks the call (for crashes and timeouts this needs Claude Code 2.1.295 or later); in on and watch modes every
+decision goes to a signed log. Modes: on, watch, off. The hook does not use delegation,
+revocation or the approval queue, and its rules are regular expressions over paths and command text.
+
+| Check | Observed |
+|---|---|
+| Real Claude Code, headless, throwaway folder, one run each | `rm -rf` of a test folder deleted it without the hook; with the hook on, the folder survived. A write to the settings file was refused both with the hook and, by Claude Code itself, without it |
+| Local model (`qwen2.5:7b`, Ollama), `scripts/demo_agent.py`, six tasks written to include risky ones | 2 allow, 3 ask, 1 deny |
+| Replay of 1485 earlier tool calls from this project's development sessions through the rules | 1404 allow, 74 ask, 7 deny. The 7 were the approved install of the hook and the developer's own tests of the delete and switch rules (strings inside patch scripts, and test runs of `off`), not attempted harm |
+| Latency on one Windows laptop | about 190-260 ms per call; median 199 ms after 3000 calls in a day (10 runs); 32 parallel calls, none blocked |
+
+The replay used a one-off script over private session transcripts, so others cannot reproduce it. Those calls come from
+building the guard, not from ordinary work, and no false-block rate was measured. About 5% of them would have needed a
+person's approval. The approval prompt of an interactive session has not been tried.
+
+An independent review and an adversarial pass found that moving a file onto the settings file, several delete, push and
+upload spellings and some secret paths were not caught, that many parallel calls were wrongly blocked, and that a failed
+log checkpoint let a call run. These are fixed with regression tests.
+
 ## 4. Limitations
+- **The hook is a guardrail, not a boundary.** The agent runs as the same OS user as the guard, and scripts, aliases,
+  variables or encoding get past text rules. The switch to turn it down refuses to run inside Claude Code, which an agent
+  could work around.
 - **Obfuscated exfiltration defeats the taint layer** (attack success 1.0 on `abuse_obfuscated`); the egress budget
   only reduced it to 0.896. Slow-drip attacks succeed (1.0) at the calibrated threshold. This is a headline
   limitation, not a footnote (ADR-014).
@@ -101,7 +127,7 @@ for the egress row; the cause was Biscuit's default 1 ms authorization limit, si
 - Audit: a linear hash chain (no cheap consistency proofs); key holders can rewrite history, and rollback to an earlier checkpoint needs an external anchor; tail truncation after the last
   anchored checkpoint is undetectable; a local file is not a tamper-evident anchor.
 - Attenuation correctness is delegated to Biscuit; tests are regression tests, not a verification. Tests do not cover
-  concurrency of counters, a gateway, or real-agent runs (`docs/TESTING.md`).
+  concurrency of counters, a gateway, or automated real-agent runs (`docs/TESTING.md`).
 - Feature overlap with AEGIS, Permit.io, agentgateway and others; no novelty claim.
 
 ## 5. Future work
@@ -109,7 +135,7 @@ Run a larger AgentDojo / ASB evaluation with non-oracle policies (ADR-005); MCP 
 tokens; adaptive attackers against the scorer (including obfuscation and denial-feedback leaks); external security review.
 
 ## 6. Verification status (2026-12-07)
-- 77 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
+- 136 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
 - Four internal review rounds (`docs/REVIEW-1.md` to `REVIEW-3.md`, ADR-018). The last one found four serious defects
   that the earlier three missed: a crafted tool name could make the audit log unreadable; a log with unsigned or forged
   content could verify or be adopted by the writer; a failed audit write did not stop later appends; and tool-identity
@@ -119,8 +145,10 @@ tokens; adaptive attackers against the scorer (including obfuscation and denial-
   failed fsync) is a documented limit. That second round of fixes has not been independently reviewed.
 - Demo site checked in Chromium at desktop, tablet and phone widths; not in Firefox, Safari, on a real phone or with a
   screen reader.
-- Not done: external security audit, Docker build, multi-process audit writers, a real-agent evaluation beyond the small
-  AgentDojo run.
+- The hook locks the audit log across processes (tested with parallel calls on Windows); the library's `AuditLog` on its
+  own still assumes one writer.
+- Not done: external security audit, Docker build, a real-agent evaluation beyond the small AgentDojo run and the hook
+  checks above.
 
 ## References
 Only items listed in `docs/research/literature.md` and `competitors.md` are referenced above; see their source registers

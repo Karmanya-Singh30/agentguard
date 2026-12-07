@@ -3,7 +3,7 @@
 `agentguard.hook` runs before each tool call Claude Code makes, checks it against a policy file and
 records the decision in a signed log. Early-stage. Besides the tests with synthetic events, it has been run in real
 Claude Code: observe mode in a working session, and enforce mode headless in a throwaway folder (one run), where an
-`ask` and a `deny` both stopped the call. The approval prompt of an interactive session has not been tried.
+`ask` stopped an `rm -rf` that ran without the hook. A `deny` also fired, on a write Claude Code refuses by itself. The approval prompt of an interactive session has not been tried.
 
 ## See it work
 With [Ollama](https://ollama.com) running, `python scripts/demo_agent.py` lets a local model make six tool calls through
@@ -23,6 +23,24 @@ This creates `~/.agentguard/policy.toml` and a signing key, and prints a `hooks`
 `.claude/settings.local.json` in one project, or `~/.claude/settings.json` for all of them. Remove the block to
 uninstall. `onFailure: "block"` needs Claude Code 2.1.295 or later; older versions let the call through when the
 hook cannot start or times out. See the [hooks reference](https://code.claude.com/docs/en/hooks).
+
+## On, watch, off
+In your own terminal, from the repository (Windows; elsewhere use `python -I -m agentguard.hook <word>`):
+
+```
+.\guard status
+.\guard on
+.\guard watch
+.\guard off
+.\guard report
+```
+
+`on` asks and denies, `watch` only records, `off` does nothing. The switch applies to every folder that uses this
+policy, from the next tool call, and is written to the log if the log is intact. `watch` and `off` refuse to run inside Claude Code
+and the default policy denies the common ways an agent would type them; both are hurdles an agent can get
+round, not a lock. `init` never overwrites an existing `policy.toml`: after an update, delete it and run `init`
+again to get new rules. `off` still starts the hook
+process, so to remove it completely delete the `hooks` block from the settings file.
 
 ## Observe, then enforce
 The default `mode = "observe"` only records what it would have done. Use it first, then check the result:
@@ -47,7 +65,8 @@ All conditions in a rule must hold. The strictest matching rule wins. Unknown ke
   unsigned, rename that day's `audit-*.jsonl`.
 - **A guardrail, not a security boundary.** The agent runs as your user: it could change the policy, key or hook by
   a route the rules do not catch.
-- Shell rules also fire on risky text that is only quoted, such as `echo "rm -rf /"`; there they ask rather than deny.
+- Shell rules also fire on risky text that is only quoted, such as `echo "rm -rf /"`, which asks. Quoted text that starts a line or follows `;`, as in a script written
+  through the shell, can still be denied.
 - Shell rules are regexes over command text. Scripts, aliases, variables and encoding get around them, and
   `path` / `outside_project` do not see files a shell command touches.
 - Claude Code is the only agent supported. Delegation tokens, revocation and the approval queue are not used here.

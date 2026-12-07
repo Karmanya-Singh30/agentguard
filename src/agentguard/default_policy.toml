@@ -1,5 +1,5 @@
 # AgentGuard hook policy. Strictest matching rule wins (deny > ask). No match: Claude Code decides as usual.
-# observe: only record what would have happened. enforce: actually ask or deny.
+# observe: only record what would have happened. enforce: actually ask or deny. off: do nothing.
 mode = "observe"
 
 # --- protect the guard itself ---
@@ -23,7 +23,17 @@ command = '\.agentguard|\.claude[\\/](settings|hooks)'
 decision = "ask"
 reason = "editing the guard's source"
 tools = 'Write|Edit|MultiEdit'
-path = '/src/agentguard/'
+path = '/(src|site-packages)/agentguard/|/guard\.cmd$'
+
+[[rule]]
+decision = "deny"
+reason = "turning the guard down or off"
+command = '''(?:^|[;&|(\n]|\bcmd(\.exe)?\s+/[ck]|\benv(\s+-\S+(\s+\w+)?)*|\b\w+=\S*)\s*["']?(\S*[\\/])?guard(\.cmd)?["']?\s+["']?(off|watch)\b|agentguard\.hook["']?\s+["']?(off|watch)\b'''
+
+[[rule]]
+decision = "ask"
+reason = "command mentions turning the guard down"
+command = '''\bguard(\.cmd)?["']?\s+["']?(off|watch)\b'''
 
 # --- secrets ---
 [[rule]]

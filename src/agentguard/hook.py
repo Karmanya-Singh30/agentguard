@@ -4,6 +4,8 @@
     python -I -m agentguard.hook init       create the policy and signing key, print the settings snippet
     python -I -m agentguard.hook report     verify the logs and count decisions
     python -I -m agentguard.hook wrong ID   mark a listed ask/deny as a false block
+    python -I -m agentguard.hook status     show the mode and whether this folder is hooked
+    python -I -m agentguard.hook on|watch|off   block, only record, or do nothing
 
 It only ever tightens: ALLOW prints nothing, so Claude Code's own permission flow still applies.
 Any failure exits 2, which blocks the call.
@@ -35,6 +37,9 @@ _PATH_KEYS = ("file_path", "notebook_path", "path", "source", "destination", "gl
 MAX_LOG = 256_000  # bytes, about 350 calls
 MAX_COMMAND = 20_000  # the regexes are quadratic; a longer command could outlast the hook timeout
 _OUTPUT = {Decision.APPROVE: "ask", Decision.DENY: "deny"}
+_MODES = {"on": "enforce", "watch": "observe", "off": "off"}
+_MEANS = {"enforce": "on (asks and denies)", "observe": "watch (records only, blocks nothing by rule)",
+          "off": "off (checks and records nothing)"}
 
 
 def home() -> Path:
@@ -44,8 +49,8 @@ def home() -> Path:
 def load_policy(path: Path) -> dict:
     """Strict: a misspelled key would silently loosen the policy, so it is an error."""
     p = tomllib.loads(path.read_text(encoding="utf-8"))
-    if set(p) - {"mode", "rule"} or p.get("mode") not in ("observe", "enforce"):
-        raise ValueError("policy needs mode = 'observe' or 'enforce' and [[rule]] tables only")
+    if set(p) - {"mode", "rule"} or p.get("mode") not in _MEANS:
+        raise ValueError("policy needs mode = 'enforce', 'observe' or 'off' and [[rule]] tables only")
     for r in p.get("rule", []):
         if set(r) - _RULE_KEYS or r.get("decision") not in ("ask", "deny") or "reason" not in r:
             raise ValueError(f"bad rule: {r}")
@@ -134,6 +139,8 @@ def record(rec: dict) -> None:
 def handle(event: dict) -> dict | None:
     """The hook's answer, or None to leave the call to Claude Code's normal permissions."""
     policy = load_policy(home() / "policy.toml")
+    if policy["mode"] == "off":
+        return None
     tool, inp, cwd = event["tool_name"], event["tool_input"], event["cwd"]
     digest = hashlib.sha256(json.dumps(inp, sort_keys=True).encode()).hexdigest()
     hits = match(policy.get("rule", []), tool, inp, cwd, os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
@@ -189,6 +196,8 @@ def report() -> bool:
             rec = json.loads(line)["rec"] if line else {}
             if rec.get("type") == "call":
                 calls.append(rec)
+            elif rec.get("type") == "switch":
+                print(f"  switched to {_MEANS[rec['mode']]} at {rec['ts']}")
             elif rec.get("type") == "wrong":
                 wrong.add(rec["ref"])
     n = Counter(c["decision"] for c in calls)
@@ -203,10 +212,44 @@ def report() -> bool:
     return ok
 
 
+def switch(word: str) -> None:
+    # Claude Code sets CLAUDECODE in the commands it runs. A hurdle, not a lock: it can be unset.
+    if word != "on" and os.environ.get("CLAUDECODE"):
+        raise PermissionError("only a person can turn the guard down: run this in your own terminal")
+    path = home() / "policy.toml"
+    load_policy(path)
+    text, n = re.subn(r"""(?m)^mode\s*=\s*["'][a-z]+["']""", f'mode = "{_MODES[word]}"',
+                      path.read_text(encoding="utf-8"))
+    if n != 1:
+        raise ValueError("no mode line in the policy")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="\n")
+    os.replace(tmp, path)
+    print(f"AgentGuard is now {_MEANS[_MODES[word]]}")
+    try:  # after the change: a damaged log must not stop a person from turning the guard off
+        record({"type": "switch", "ts": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), "mode": _MODES[word]})
+    except Exception as e:  # noqa: BLE001
+        print(f"warning: the switch could not be written to the log: {e}", file=sys.stderr)
+
+
+def status() -> None:
+    print(f"mode: {_MEANS[load_policy(home() / 'policy.toml')['mode']]}")
+    files = [Path.cwd() / ".claude" / "settings.local.json", Path.cwd() / ".claude" / "settings.json",
+             Path.home() / ".claude" / "settings.json"]
+    found = [str(f) for f in files if f.is_file()
+             and "agentguard.hook" in json.dumps(json.loads(f.read_text("utf-8-sig")).get("hooks", {}).get("PreToolUse"))]
+    print("hooked by: " + (", ".join(found) if found else "nothing for this folder, so it is not running here"))
+    print(f"policy and logs: {home()}")
+
+
 def main(argv: list[str]) -> int:
     try:
         if argv == ["init"]:
             init()
+        elif argv == ["status"]:
+            status()
+        elif len(argv) == 1 and argv[0] in _MODES:
+            switch(argv[0])
         elif argv == ["report"]:
             return 0 if report() else 1
         elif len(argv) == 2 and argv[0] == "wrong":
@@ -221,7 +264,8 @@ def main(argv: list[str]) -> int:
             return 2
         return 0
     except BaseException as e:  # noqa: BLE001 - exit 2 is the only exit code that blocks
-        print(f"AgentGuard blocked this call, the hook failed: {type(e).__name__}: {e}", file=sys.stderr)
+        what = "error" if argv else "blocked this call, the hook failed"
+        print(f"AgentGuard {what}: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 
 

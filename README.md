@@ -37,6 +37,8 @@ Checked in real Claude Code too (headless, throwaway folder, one run each): with
 folder; with it in enforce mode the folder survived, and a write to the settings file was denied (Claude Code's own
 permissions also refused that write without the hook). The approval prompt in an interactive session has not been tried.
 
+Switch it with `.\guard on`, `.\guard watch` or `.\guard off` ([details](docs/HOOK.md)).
+
 It is a guardrail, not a security boundary.
 
 ## Quickstart

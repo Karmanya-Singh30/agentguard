@@ -10,9 +10,11 @@ import pytest
 SRC = str(Path(__file__).parents[1] / "src")
 
 
-def run(home, *argv, stdin=""):
+def run(home, *argv, stdin="", **extra):
     env = {**os.environ, "AGENTGUARD_HOME": str(home), "PYTHONPATH": SRC}
     env.pop("CLAUDE_PROJECT_DIR", None)
+    env.pop("CLAUDECODE", None)
+    env.update(extra)
     return subprocess.run([sys.executable, "-m", "agentguard.hook", *argv], input=stdin, env=env,
                           capture_output=True, text=True, encoding="utf-8", check=False)
 
@@ -128,6 +130,35 @@ def test_parallel_calls_keep_the_log_verifiable(setup):
     assert [r.returncode for r in results] == [0] * 16, [r.stderr for r in results]
     out = run(home, "report")
     assert out.returncode == 0 and "16 calls: 16 allow, 0 ask, 0 deny" in out.stdout
+
+
+def test_switch(setup):
+    home, project = setup
+    assert run(home, "on").returncode == 0
+    assert "mode: on" in run(home, "status").stdout
+    assert decision(call(home, "Bash", project, command="rm -rf build")) == "ask"
+    for cmd in (".\\guard off", "guard.cmd watch", "python -I -m agentguard.hook off", 'guard.cmd "off"',
+                'python -m agentguard.hook "off"', "cmd /c guard off", "env -u CLAUDECODE guard off",
+                "CLAUDECODE= .\\guard off", '& "D:\\x\\guard.cmd" off'):
+        assert decision(call(home, "Bash", project, command=cmd)) == "deny", cmd
+    assert decision(call(home, "Bash", project, command="guard status")) is None
+    assert decision(call(home, "Bash", project, command='git commit -m "document guard off"')) == "ask"
+    for path in (".venv/Lib/site-packages/agentguard/hook.py", "guard.cmd"):
+        assert decision(call(home, "Edit", project, file_path=path)) == "ask", path
+    refused = run(home, "off", CLAUDECODE="1")
+    assert refused.returncode == 2 and "only a person" in refused.stderr
+    assert "mode: on" in run(home, "status").stdout
+    assert run(home, "off").returncode == 0
+    before = run(home, "report").stdout
+    assert decision(call(home, "Bash", project, command="rm -rf build")) is None
+    assert run(home, "report").stdout == before
+    assert run(home, "watch").returncode == 0 and "mode: watch" in run(home, "status").stdout
+    assert "switched to watch" in run(home, "report").stdout
+    for log in home.glob("audit-*.jsonl"):
+        log.write_bytes(b"torn")
+    off = run(home, "off")
+    assert off.returncode == 0 and "could not be written" in off.stderr
+    assert "mode: off" in run(home, "status").stdout
 
 
 def test_log_rotates_by_size_and_still_verifies(setup, monkeypatch):

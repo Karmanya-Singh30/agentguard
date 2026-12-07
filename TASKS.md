@@ -23,7 +23,6 @@ Note: M1 'revocation latency test' deferred to M2 harness; no count of propertie
 ## M5 Claude Code hook (started 2026-12-07)
 - [x] Hook, policy file, locked audit log, report (tests/test_hook.py)
 - [x] Live session, observe mode: calls logged and log verifies
-- [ ] Live check that enforce mode really asks and denies
 - [x] Replay of this project's past tool calls (replaces the planned week; no false-block rate measured)
 - [x] Independent review and bypass testing; findings fixed with tests (the fixes themselves not re-reviewed)
 - [x] Local-model demo in enforce mode (scripts/demo_agent.py)
