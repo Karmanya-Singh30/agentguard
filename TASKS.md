@@ -27,4 +27,4 @@ Note: M1 'revocation latency test' deferred to M2 harness; no count of propertie
 - [x] Replay of this project's past tool calls (replaces the planned week; no false-block rate measured)
 - [x] Independent review and bypass testing; findings fixed with tests (the fixes themselves not re-reviewed)
 - [x] Local-model demo in enforce mode (scripts/demo_agent.py)
-- [ ] Enforce mode in a live Claude Code session
+- [ ] Enforce mode in a live Claude Code session (blocked: CLI login expired)
