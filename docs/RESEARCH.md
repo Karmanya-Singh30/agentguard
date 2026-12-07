@@ -4,7 +4,7 @@ Detailed, sourced material lives in two files (not duplicated here):
 - [research/literature.md](research/literature.md) standards, primitives, papers
 - [research/competitors.md](research/competitors.md) landscape, benchmarks, licences
 
-## Spot-checked by the director (2026-12-07, pages opened)
+## Spot-checked (2026-12-07, pages opened)
 - AEGIS arXiv 2603.12621: real; demo paper (4 pages); no code link; claims on a
   curated suite (48 attacks, 500 benign, 1.2% FPR, 8.3 ms median), not an external benchmark.
 - TRAP arXiv 2611.06996: real; simulation (100 Monte Carlo traces) vs static policies;

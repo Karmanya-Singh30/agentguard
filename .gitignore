@@ -11,3 +11,8 @@ dist/
 node_modules/
 keys/
 *.pem
+
+# local agent/workflow state (not part of the published project)
+CLAUDE.md
+PROGRESS.md
+docs/HANDOFF.md
