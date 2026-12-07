@@ -107,6 +107,7 @@ def _log(tmp_path, n=25, every=5):
     lg = audit.AuditLog(p, key, every)
     for i in range(n):
         lg.append({"i": i, "decision": "allow"})
+    lg.checkpoint()
     return p, key.public_key(), lg
 
 
@@ -133,10 +134,82 @@ def test_audit_detects_any_single_mutation(tmp_path_factory, data):
     assert audit.verify(p, pub)[0] is False
 
 
-def test_tail_truncation_needs_anchor(tmp_path):
+def test_forged_rewrite_without_key_fails(tmp_path):
+    """REVIEW-2 C1: attacker with file write access rebuilds the chain; no checkpoint key => must not verify."""
+    _p, pub, _ = _log(tmp_path)
+    forged = tmp_path / "f.jsonl"
+    atk = audit.AuditLog(forged, Ed25519PrivateKey.generate(), 5)  # attacker's own key
+    for i in range(25):
+        atk.append({"i": i, "decision": "ALLOW"})
+    atk.checkpoint()
+    assert audit.verify(forged, pub)[0] is False  # signatures are from the wrong key
+    # attacker omits checkpoints entirely: recompute a bare chain
+    bare, prev = [], audit.GENESIS
+    for seq, rec in enumerate([{"type": "header", "log_id": "x", "every": 5}] + [{"i": i} for i in range(25)]):
+        h = audit._h(prev, seq, rec)
+        bare.append(audit.canon({"seq": seq, "prev": prev, "rec": rec, "hash": h}).decode())
+        prev = h
+    forged.write_text("\n".join(bare) + "\n")
+    ok, why = audit.verify(forged, pub)
+    assert ok is False and "checkpoint" in why
+
+
+def test_rollback_needs_anchor(tmp_path):
     p, pub, lg = _log(tmp_path, n=23, every=5)
     head = lg.head
-    lines = p.read_text().splitlines()[:-2]
-    p.write_text("\n".join(lines) + "\n")
-    assert audit.verify(p, pub)[0] is True          # documented residual limit
-    assert audit.verify(p, pub, anchored_head=head)[0] is False  # anchor catches it
+    lines = p.read_text().splitlines()
+    cps = [i for i, ln in enumerate(lines) if json.loads(ln)["rec"].get("type") == "checkpoint"]
+    p.write_text("\n".join(lines[: cps[-2] + 1]) + "\n")  # roll back to an earlier valid checkpoint
+    assert audit.verify(p, pub)[0] is True          # residual limit without external anchor
+    assert audit.verify(p, pub, anchored_head=head)[0] is False
+
+
+def test_verify_never_raises_and_torn_tail(tmp_path):
+    p, pub, _ = _log(tmp_path)
+    for junk in ["[]", '{"seq":0}', "not json", ""]:
+        p.write_text(junk + chr(10))
+        assert audit.verify(p, pub)[0] is False
+    p.write_text('{"seq":')  # torn final line must make a reopen refuse, not fork
+    with pytest.raises(ValueError):
+        audit.AuditLog(p, Ed25519PrivateKey.generate(), 5)
+
+
+def test_decide_is_total_and_returns_canonical_args(env):
+    iss, st_, tok = env
+    from agentguard.policy import evaluate
+    st_.close()
+    assert evaluate(ToolCall("read_file"), tok, iss.public_key, st_).decision == Decision.DENY
+    bad_risk = lambda c, rid: None
+    assert decide(ToolCall("read_file"), tok, iss.public_key, State(), risk=bad_risk)[0] == Decision.DENY
+
+
+def test_arg_bypasses_closed(env):
+    iss, st_, tok = env
+    child = tokens.attenuate(tok, iss.public_key, arg_prefix=("cfg.path", "/work/proj/"))
+    nest = ToolCall("read_file", {"cfg": {"path": "/etc/passwd"}, "cfg.path": "/work/proj/ok"})
+    assert decide(nest, child, iss.public_key, st_)[0] == Decision.DENY          # key collision
+    assert decide(ToolCall("read_file", {"path": "/work/proj/../../etc"}), tok, iss.public_key, st_)[0] == Decision.DENY
+    from agentguard.policy import Rules
+    r = Rules(allowed_args={"read_file": frozenset({"path"})})
+    assert decide(ToolCall("read_file", {"path": "/w/a", "file_path": "/etc/shadow"}), tok, iss.public_key, st_, r)[0]         == Decision.DENY                                                       # undeclared argument
+    assert decide(ToolCall("read_file", {"path": "／etc/passwd"}), tok, iss.public_key, st_)[0] == Decision.ALLOW  # NFKC -> /etc/passwd, token has no prefix
+
+
+def test_approve_spends_budget(env):
+    iss, _, tok = env
+    from agentguard.policy import Rules
+    s = State(); r = Rules(approve_tools=frozenset({"send_email"}), max_calls=1)
+    res = [decide(ToolCall("send_email"), tok, iss.public_key, s, r)[0] for _ in range(3)]
+    assert res == [Decision.APPROVE, Decision.DENY, Decision.DENY]
+
+
+def test_write_ahead_audit_and_audit_failure(env, tmp_path):
+    iss, st_, tok = env
+    from agentguard.policy import evaluate
+    key = Ed25519PrivateKey.generate()
+    lg = audit.AuditLog(tmp_path / "w.jsonl", key, 3)
+    v = evaluate(ToolCall("read_file", {"path": "/w/a"}), tok, iss.public_key, st_, audit=lg)
+    assert v.decision == Decision.ALLOW and lg.seq >= 2
+    class Broken:
+        def append(self, rec): raise OSError("disk full")
+    assert evaluate(ToolCall("read_file"), tok, iss.public_key, st_, audit=Broken()).decision == Decision.DENY

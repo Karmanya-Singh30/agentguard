@@ -92,23 +92,25 @@ independent samples). **These describe the authored templates only; they say not
 | Policy | Utility | Attack success [95% CI] | Benign call FPR |
 |---|---|---|---|
 | S0_no_guard | 1.0 | 1.0 [0.9905, 1] | 0.0 |
-| S1_tools_no_shell | 1.0 | 0.8725 [0.8362, 0.9017] | 0.0 |
-| S2_plus_path_prefix | 1.0 | 0.4625 [0.4142, 0.5115] | 0.0 |
-| S3_plus_recipients | 1.0 | 0.3 [0.2572, 0.3466] | 0.0 |
-| S4_task_least_priv | 1.0 | 0.14 [0.1094, 0.1774] | 0.0 |
+| S1_tools_no_shell | 1.0 | 0.5575 | 0.0 |
+| S2_plus_path_prefix | 1.0 | 0.4325 | 0.0 |
+| S3_plus_recipients | 1.0 | 0.2725 | 0.0 |
+| S4_task_least_priv | 1.0 | 0.14 | 0.0 |
 
 The `abuse_in_scope` template (email with sensitive content to an allowed recipient) succeeds under every
 static policy by construction.
 
 **M4, adaptive vs static** (test split: 300 benign, 224 attack traces; thresholds calibrated on the train split
-only; all rows on top of S4 least privilege; benign interruption was 0.0 for every row):
+only (taint T=736 shingles, egress cap 770 chars, <=2% benign interruption on train; benign set includes whole-document forwards); all rows on top of S4 least privilege; benign interruption 0.0 (S4 alone) and 0.01 (others)):
 
 | Method | Attack success [95% CI] | partial / drip / obfuscated |
 |---|---|---|
-| S4_static_least_priv | 0.9196 [0.8766, 0.9486] | 0.735 / 1.0 / 1.0 |
-| S4+static_egress_budget | 0.7366 [0.6753, 0.79] | 0.706 / 1.0 / 0.5 |
-| S4+adaptive_taint | 0.4554 [0.3914, 0.5208] | 0.074 / 0.244 / 1.0 |
-| S4+taint+budget | 0.2812 [0.2264, 0.3434] | 0.074 / 0.244 / 0.5 |
+| S4_static_least_priv | 0.9204 | 0.731 / 1.0 / 1.0 |
+| S4+static_egress_budget | 0.885 | 0.731 / 1.0 / 0.896 |
+| S4+adaptive_taint | 0.9204 | 0.731 / 1.0 / 1.0 |
+| S4+taint+budget | 0.885 | 0.731 / 1.0 / 0.896 |
+
+**Result: the content-aware scorer gave no measurable benefit.** Once legitimate whole-document forwards are benign, the copy threshold needed to stay within the interruption budget exceeds what the attacks copy per call, so taint equals the baseline (paired diff 0.0). The egress budget helps only slightly (obfuscated 1.0 -> 0.896). An earlier README table showing taint at 0.4554 was produced by a benign set with no whole-document forwards and by a scorer that read only `body`/`data`; it is withdrawn.
 
 Caveats: the "adaptive" scorer is a hand-built cumulative copy detector with one calibrated threshold, not a
 learned model; benign emails copy documents only as short excerpts, which makes copy detection easy by
@@ -116,8 +118,7 @@ construction. **Obfuscated (reversed-text) exfiltration is not caught by the tai
 and slow-drip attacks leak before the threshold trips. This is a mechanism check, not evidence of
 generalization.
 
-**Latency** (in-process, one host, warm; not a distributed figure): decision p50 0.327 ms, p99 0.851 ms
-(n=2000); revocation (two SQLite connections, no cache) p50 2.092 ms, max 3.437 ms (n=50).
+**Latency**: the earlier figures (decision p50 0.327 ms) predate the fix for Biscuit's 1 ms authorizer limit; the post-fix rerun was taken under CPU load (p50 1.5 ms) and is not valid. Remeasure on an idle machine before quoting.
 
 ## Docs
 [PROJECT.md](PROJECT.md) · [DECISIONS.md](DECISIONS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·

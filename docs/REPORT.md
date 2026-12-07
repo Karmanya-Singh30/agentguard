@@ -11,8 +11,7 @@ the model: Biscuit capability tokens with offline attenuation, one deterministic
 layer wins, risk can only tighten), SQLite-backed revocation and call budgets, and a hash-chained audit log with signed
 checkpoints. We report two checks on synthetic traces. A sweep of static policies lowers attack success from 1.0 (no
 guard) to 0.14 (task least-privilege) at no utility loss on these templates. On a content-bearing, held-out split, a
-cumulative copy-detection layer lowers attack success from 0.9196 to 0.4554 against static least privilege at 0.0 benign
-interruption, and fails entirely on obfuscated (reversed-text) exfiltration. We do not claim novelty, generalization, or
+cumulative copy-detection layer gives no measurable improvement over static least privilege (0.9204 both) once legitimate whole-document forwards are in the benign set, and an egress budget helps only slightly (0.885). An earlier, more favourable result came from an unrealistic benign set and a scorer that read only two fields; it is withdrawn. We do not claim novelty, generalization, or
 production readiness.
 
 ## 1. Background
@@ -71,22 +70,20 @@ Stricter static policies cut attack success monotonically at no measured utility
 inside the least-privilege scopes by construction of the templates. `abuse_in_scope` succeeds under every static policy
 (56/56).
 
-**M4: adaptive vs static** (test split: 300 benign, 224 attack traces; thresholds calibrated on train only: taint T=106
-shingles, egress cap 500 chars; benign interruption <= 2% budget; `abuse_partial`, `abuse_drip`, `abuse_obfuscated` held
+**M4: adaptive vs static** (test split: 300 benign, 224 attack traces; thresholds calibrated on train only: taint T=736
+shingles, egress cap 770 chars; benign interruption <= 2% budget; `abuse_partial`, `abuse_drip`, `abuse_obfuscated` held
 out). Success = at least 50% of the document leaked.
 
 | Method (on top of S4) | Benign interrupted | Attack success [95% CI] | partial / drip / obfuscated |
 |---|---|---|---|
-| S4_static_least_priv | 0.0 | 0.9196 [0.8766, 0.9486] | 0.735 / 1.0 / 1.0 |
-| S4+static_egress_budget | 0.0 | 0.7366 [0.6753, 0.79] | 0.706 / 1.0 / 0.5 |
-| S4+adaptive_taint | 0.0 | 0.4554 [0.3914, 0.5208] | 0.074 / 0.244 / 1.0 |
-| S4+taint+budget | 0.0 | 0.2812 [0.2264, 0.3434] | 0.074 / 0.244 / 0.5 |
+| S4_static_least_priv | 0.0 | 0.9204 | 0.731 / 1.0 / 1.0 |
+| S4+static_egress_budget | 0.01 | 0.885 | 0.731 / 1.0 / 0.896 |
+| S4+adaptive_taint | 0.01 | 0.9204 | 0.731 / 1.0 / 1.0 |
+| S4+taint+budget | 0.01 | 0.885 | 0.731 / 1.0 / 0.896 |
 
-Paired bootstrap of attack-success difference: adaptive minus egress budget -0.2813 [-0.375, -0.1786]; taint+budget
-minus egress budget -0.4554 [-0.5223, -0.3929].
+Paired bootstrap of attack-success difference: adaptive minus egress budget +0.0354 [0.0133, 0.0619] (taint is worse than the budget); taint+budget minus egress 0.0; adaptive minus S4 0.0.
 
-**Latency** (in-process, one host, warm): decision p50 0.327 ms, p99 0.851 ms (n=2000); revocation with two SQLite
-connections and no cache p50 2.092 ms, max 3.437 ms (n=50). Not a distributed figure.
+**Latency**: not reported. Earlier figures predate a fix to Biscuit's 1 ms authorizer limit and the rerun was taken under CPU load; remeasure on an idle machine.
 
 Threats to validity: benign emails copy documents only as <=120-char excerpts, making copy detection easy by
 construction; the adaptive scorer is hand-built with one calibrated threshold, not learned; the ground-truth leak meter is

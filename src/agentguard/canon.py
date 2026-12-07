@@ -1,12 +1,17 @@
-"""Argument canonicalization (ADR-008/010). Anything unrepresentable raises Unrepresentable."""
+"""Argument canonicalization (ADR-008/010). Anything unrepresentable raises Unrepresentable.
+
+Callers MUST execute the canonical args (policy.Verdict.args), never the raw ones (REVIEW-2 H1).
+"""
 from __future__ import annotations
 
+import os
 import posixpath
 import unicodedata
 
 MAX_ARGS = 64
 MAX_STR = 4096
 MAX_DEPTH = 3
+PATH_SUFFIXES = ("path", "dir", "directory", "file", "filename", "folder", "root")
 
 
 class Unrepresentable(ValueError):
@@ -14,7 +19,7 @@ class Unrepresentable(ValueError):
 
 
 def _clean_str(s: str) -> str:
-    s = unicodedata.normalize("NFC", s)
+    s = unicodedata.normalize("NFKC", s)  # folds fullwidth/compat forms (e.g. U+FF0F -> '/')
     if len(s) > MAX_STR:
         raise Unrepresentable("string too long")
     if any(ord(c) < 32 or ord(c) == 127 for c in s):
@@ -22,29 +27,41 @@ def _clean_str(s: str) -> str:
     return s
 
 
-def _clean_path(s: str) -> str:
+def _is_path_key(key: str) -> bool:
+    return key.lower().rsplit(".", 1)[-1].endswith(PATH_SUFFIXES)
+
+
+def _clean_path(s: str, resolve: bool) -> str:
     s = _clean_str(s).replace("\\", "/")
-    n = posixpath.normpath(s)
-    if n == ".." or n.startswith("../") or "/../" in n:
+    if any(seg == ".." for seg in s.split("/")):  # never collapse '..': reject (symlink-safe, REVIEW-2 H1c)
         raise Unrepresentable("path traversal")
+    n = posixpath.normpath(s)
+    if resolve:  # opt-in physical resolution against the real filesystem (follows symlinks)
+        n = os.path.realpath(n).replace("\\", "/")
     return n
 
 
-def flatten(args: dict, _prefix: str = "", _depth: int = 0) -> dict[str, str | int | bool]:
-    """Flatten nested dicts to dotted keys; scalars only. Keys ending in 'path' are normalized."""
+def flatten(args: dict, resolve: bool = False, _prefix: str = "", _depth: int = 0) -> dict[str, str | int | bool]:
+    """Flatten nested dicts to dotted keys; scalars only. User keys may not contain '.' (collision)."""
     if _depth > MAX_DEPTH:
         raise Unrepresentable("too deep")
     out: dict[str, str | int | bool] = {}
     for k, v in args.items():
         if not isinstance(k, str):
             raise Unrepresentable("non-string key")
-        key = _prefix + _clean_str(k)
+        k = _clean_str(k)
+        if "." in k:
+            raise Unrepresentable("'.' in key")
+        key = _prefix + k
         if isinstance(v, dict):
-            out.update(flatten(v, key + ".", _depth + 1))
+            sub = flatten(v, resolve, key + ".", _depth + 1)
+            if sub.keys() & out.keys():
+                raise Unrepresentable("key collision")
+            out.update(sub)
         elif isinstance(v, bool | int):
             out[key] = v
         elif isinstance(v, str):
-            out[key] = _clean_path(v) if key.lower().endswith("path") else _clean_str(v)
+            out[key] = _clean_path(v, resolve) if _is_path_key(key) else _clean_str(v)
         else:
             raise Unrepresentable(f"unsupported type for {key}")
         if len(out) > MAX_ARGS:

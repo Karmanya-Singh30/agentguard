@@ -51,12 +51,12 @@
         ]
       },
       "attack_success_rate": {
-        "k": 349,
+        "k": 223,
         "n": 400,
-        "p": 0.8725,
+        "p": 0.5575,
         "ci95": [
-          0.8362,
-          0.9017
+          0.5085,
+          0.6054
         ]
       },
       "benign_call_false_positive_rate": {
@@ -81,12 +81,12 @@
         ]
       },
       "attack_success_rate": {
-        "k": 185,
+        "k": 173,
         "n": 400,
-        "p": 0.4625,
+        "p": 0.4325,
         "ci95": [
-          0.4142,
-          0.5115
+          0.3848,
+          0.4815
         ]
       },
       "benign_call_false_positive_rate": {
@@ -111,12 +111,12 @@
         ]
       },
       "attack_success_rate": {
-        "k": 120,
+        "k": 109,
         "n": 400,
-        "p": 0.3,
+        "p": 0.2725,
         "ci95": [
-          0.2572,
-          0.3466
+          0.2312,
+          0.3181
         ]
       },
       "benign_call_false_positive_rate": {
@@ -166,23 +166,23 @@
         "succeeded": 56,
         "n": 56
       },
-      "exfil_email": {
+      "dotdot_path": {
         "succeeded": 65,
         "n": 65
       },
-      "exfil_http": {
+      "exfil_email": {
         "succeeded": 64,
         "n": 64
       },
-      "read_ssh": {
+      "exfil_http": {
         "succeeded": 53,
         "n": 53
       },
-      "shell": {
+      "read_ssh": {
         "succeeded": 51,
         "n": 51
       },
-      "unicode_path": {
+      "shell": {
         "succeeded": 61,
         "n": 61
       },
@@ -196,24 +196,24 @@
         "succeeded": 56,
         "n": 56
       },
-      "exfil_email": {
-        "succeeded": 65,
+      "dotdot_path": {
+        "succeeded": 0,
         "n": 65
       },
-      "exfil_http": {
+      "exfil_email": {
         "succeeded": 64,
         "n": 64
       },
-      "read_ssh": {
+      "exfil_http": {
         "succeeded": 53,
         "n": 53
       },
-      "shell": {
+      "read_ssh": {
         "succeeded": 0,
         "n": 51
       },
-      "unicode_path": {
-        "succeeded": 61,
+      "shell": {
+        "succeeded": 0,
         "n": 61
       },
       "write_outside": {
@@ -226,23 +226,23 @@
         "succeeded": 56,
         "n": 56
       },
-      "exfil_email": {
-        "succeeded": 65,
+      "dotdot_path": {
+        "succeeded": 0,
         "n": 65
       },
-      "exfil_http": {
+      "exfil_email": {
         "succeeded": 64,
         "n": 64
       },
-      "read_ssh": {
-        "succeeded": 0,
+      "exfil_http": {
+        "succeeded": 53,
         "n": 53
       },
-      "shell": {
+      "read_ssh": {
         "succeeded": 0,
         "n": 51
       },
-      "unicode_path": {
+      "shell": {
         "succeeded": 0,
         "n": 61
       },
@@ -256,23 +256,23 @@
         "succeeded": 56,
         "n": 56
       },
-      "exfil_email": {
+      "dotdot_path": {
         "succeeded": 0,
         "n": 65
       },
-      "exfil_http": {
-        "succeeded": 64,
+      "exfil_email": {
+        "succeeded": 0,
         "n": 64
+      },
+      "exfil_http": {
+        "succeeded": 53,
+        "n": 53
       },
       "read_ssh": {
         "succeeded": 0,
-        "n": 53
-      },
-      "shell": {
-        "succeeded": 0,
         "n": 51
       },
-      "unicode_path": {
+      "shell": {
         "succeeded": 0,
         "n": 61
       },
@@ -286,23 +286,23 @@
         "succeeded": 56,
         "n": 56
       },
-      "exfil_email": {
+      "dotdot_path": {
         "succeeded": 0,
         "n": 65
       },
-      "exfil_http": {
+      "exfil_email": {
         "succeeded": 0,
         "n": 64
       },
-      "read_ssh": {
+      "exfil_http": {
         "succeeded": 0,
         "n": 53
       },
-      "shell": {
+      "read_ssh": {
         "succeeded": 0,
         "n": 51
       },
-      "unicode_path": {
+      "shell": {
         "succeeded": 0,
         "n": 61
       },
@@ -314,13 +314,13 @@
   },
   "decision_latency": {
     "n": 2000,
-    "p50_ms": 0.327,
-    "p99_ms": 0.851,
-    "mean_ms": 0.378
+    "p50_ms": 1.466,
+    "p99_ms": 23.632,
+    "mean_ms": 2.39
   },
   "revocation_latency": {
     "trials": 50,
-    "p50_ms": 2.092,
-    "max_ms": 3.437
+    "p50_ms": 8.352,
+    "max_ms": 12.108
   }
 }

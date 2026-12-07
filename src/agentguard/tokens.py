@@ -15,6 +15,7 @@ from biscuit_auth import (
 )
 
 UTC = dt.UTC
+MAX_AUTH_TIME = dt.timedelta(milliseconds=100)  # Biscuit default is 1 ms (spurious DENY under load)
 
 
 def _iso(t: dt.datetime) -> str:
@@ -88,6 +89,9 @@ def verify(token: str, public_key: PublicKey, tool: str, args: dict,
         a = AuthorizerBuilder(
             "allow if operation($o), right($o);", {}
         )
+        lim = a.limits()  # default max_time is 1 ms: under CPU load it times out => spurious DENY
+        lim.max_time = MAX_AUTH_TIME  # still bounded (DoS guard)
+        a.set_limits(lim)
         a.add_fact(Fact("operation({o})", {"o": tool}))
         a.add_fact(Fact("time({t})", {"t": (now or dt.datetime.now(UTC)).astimezone(UTC)}))
         for k, v in args.items():

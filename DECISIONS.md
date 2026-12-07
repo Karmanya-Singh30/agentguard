@@ -75,3 +75,21 @@ dashboard minimal or cut; Docker/CI only after the study runs.
 
 ## ADR-014 M4 interpretation (2026-12-07)
 Report the study as a mechanism/protocol check on synthetic traces. The obfuscated-exfil failure is a headline limitation, not a footnote. Do not claim the adaptive scorer generalizes until run on an external benchmark.
+
+## ADR-015 REVIEW-2 resolutions (2026-12-07; see docs/REVIEW-2.md)
+Status of REVIEW-1 items previously marked resolved, stated honestly:
+- ADR-011 audit: NOW implemented: mandatory header + signed checkpoints over (log_id, seq, head) at least every
+  `every` records; verify rejects forged/rewritten logs without the key, missing checkpoints, unverified tails,
+  malformed input (never raises); fsync; torn tail refuses reopen. Residual: rollback to an earlier valid
+  checkpoint needs an external anchor; key holder can rewrite; single writer (no lock).
+  Write-ahead logging is available via `evaluate(..., audit=log)`; audit failure => DENY. Not default.
+- ADR-010: `..` rejected outright; NFKC; user keys with '.' rejected (collision); key-suffix path set widened;
+  `Rules.allowed_args` denies undeclared args; `Rules.resolve_paths` opt-in realpath. Executors MUST run
+  `Verdict.args`. identity.py hooks into `evaluate(registry=, identity=)`. Shell tools are NOT approve-by-default
+  (still open). Approvals (approvals.py) NOT wired into evaluate (still open).
+- decide is total (any internal error => DENY); non-Decision risk output => DENY; APPROVE spends call budget.
+- Root cause found for flaky results: Biscuit's default authorizer max_time is 1 ms, so CPU load produced spurious
+  DENYs (fail closed). Now 100 ms (bounded). This also explains the unreproducible 0.7277 M4 row (run under load).
+- Still open: audience check/max expiry, deny-reason oracle, external "held-out traces written by someone else",
+  per-template reporting as primary M2 output, symlink-safe default, Windows ADS/trailing-dot handling.
+- M4 benign set now includes whole-document forwards; thresholds recalibrated; see docs/BENCHMARKS.md.

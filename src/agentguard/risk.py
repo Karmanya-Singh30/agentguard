@@ -12,13 +12,20 @@ SHINGLE = 20
 OUTBOUND = {"send_email": "body", "http_post": "data"}
 
 
+def _norm(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
 def shingles(text: str, k: int = SHINGLE) -> set[str]:
+    text = _norm(text)
     return {text[i:i + k] for i in range(max(0, len(text) - k + 1))}
 
 
 def _body(call: ToolCall) -> str:
-    key = OUTBOUND.get(call.tool)
-    return str(call.args.get(key, "")) if key else ""
+    """All string args of an outbound call, joined (any field can carry data: REVIEW-2 H2)."""
+    if call.tool not in OUTBOUND:
+        return ""
+    return " ".join(str(v) for v in call.args.values() if isinstance(v, str))
 
 
 class TaintScorer:

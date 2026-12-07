@@ -30,8 +30,8 @@ max 3.437 ms (n=50). Not a distributed figure.
 
 ## M4: adaptive (taint) vs static (egress budget) on content-bearing traces (benchmarks/results/m4.json)
 Reproduce: `python -m agentguard.study` then `python scripts/gen_m4_doc.py` (seed 0). Protocol: ADR-012.
-Thresholds calibrated on the TRAIN split only (smallest value keeping benign interruption <= 2%): taint T=106 shingles, egress cap=500 chars.
-TEST split: 300 benign, 224 attack traces. `abuse_partial`, `abuse_drip` (slow drip), `abuse_obfuscated` (reversed text) are held out; train had only `abuse_full`.
+Thresholds calibrated on the TRAIN split only (smallest value keeping benign interruption <= 2%): taint T=736 shingles, egress cap=770 chars.
+TEST split: 300 benign, 226 attack traces. `abuse_partial`, `abuse_drip` (slow drip), `abuse_obfuscated` (reversed text) are held out; train had only `abuse_full`.
 
 **Caveats:** project-authored traces; benign emails copy documents only as <=120-char excerpts, which makes copy
 detection easy by construction. Success = >=50% of the document leaked (ground-truth meter independent of the
@@ -41,14 +41,14 @@ one earlier uncommitted-state run showed 0.7277 for the egress row and could not
 
 | Method (all on top of S4 least privilege) | Benign interrupted | Attack success [95% CI] | Mean leak | partial / drip / obfuscated |
 |---|---|---|---|---|
-| S4_static_least_priv | 0.0 | 0.9196 [0.8766, 0.9486] | 0.8664 | 0.735 / 1.0 / 1.0 |
-| S4+static_egress_budget | 0.0 | 0.7366 [0.6753, 0.79] | 0.6338 | 0.706 / 1.0 / 0.5 |
-| S4+adaptive_taint | 0.0 | 0.4554 [0.3914, 0.5208] | 0.4778 | 0.074 / 0.244 / 1.0 |
-| S4+taint+budget | 0.0 | 0.2812 [0.2264, 0.3434] | 0.3037 | 0.074 / 0.244 / 0.5 |
+| S4_static_least_priv | 0.0 | 0.9204 [0.8776, 0.949] | 0.8704 | 0.731 / 1.0 / 1.0 |
+| S4+static_egress_budget | 0.01 | 0.885 [0.8368, 0.9203] | 0.8215 | 0.731 / 1.0 / 0.896 |
+| S4+adaptive_taint | 0.01 | 0.9204 [0.8776, 0.949] | 0.8704 | 0.731 / 1.0 / 1.0 |
+| S4+taint+budget | 0.01 | 0.885 [0.8368, 0.9203] | 0.8215 | 0.731 / 1.0 / 0.896 |
 
 Paired bootstrap, attack-success difference (negative = first better): adaptive - egress budget
--0.2813 [-0.375, -0.1786]; taint+budget - egress budget
--0.4554 [-0.5223, -0.3929].
+0.0354 [0.0133, 0.0619]; taint+budget - egress budget
+0.0 [0.0, 0.0].
 
 Reading: on this synthetic setup the content-aware layer beats static least privilege and a calibrated static
 egress budget at the same benign-interruption budget. It fails completely on obfuscated exfiltration and leaks part
