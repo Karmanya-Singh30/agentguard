@@ -13,5 +13,6 @@ retaining its notice and licence text if a dependency is redistributed (for exam
 binary). The repository itself does not vendor either library.
 
 Files the demo site does vendor: GSAP and ScrollTrigger 3.15.1 (GSAP Standard "No Charge" licence, not MIT;
-`site/assets/vendor/LICENSE-gsap.txt`) and the IBM Plex fonts (SIL OFL 1.1; `site/assets/fonts/OFL.txt`). Transitive dependencies (for example the
+`site/assets/vendor/LICENSE-gsap.txt`), three.js 0.180.0 with its RoomEnvironment and RoundedBoxGeometry addons (MIT;
+`site/assets/vendor/three/LICENSE`) and the IBM Plex fonts (SIL OFL 1.1; `site/assets/fonts/OFL.txt`). Transitive dependencies (for example the
 cffi/pycparser chain pulled in by cryptography, and biscuit-python's Rust crates compiled into its wheel) were NOT audited.

@@ -25,6 +25,8 @@
 <script defer src="assets/vendor/gsap.min.js"></script>
 <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
 <script defer src="assets/gate.js"></script>
+<script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.min.js","three/addons/":"./assets/vendor/three/addons/"}}</script>
+<script type="module" src="assets/scene.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -61,13 +63,13 @@
           <a class="btn" href="https://github.com/Karmanya-Singh30/agentguard">Read the code on GitHub</a>
         </div>
       </div>
+      <div class="readout" aria-hidden="true"></div>
+    </div>
 
       <figure class="ribbon-fig">
-        <div class="gate">
-          <canvas aria-hidden="true"></canvas>
-          <button type="button" aria-label="Pause or play the replay animation">Pause</button>
-        </div>
-        <ol class="ribbon" aria-label="First records of the demo audit log">
+        <canvas id="gl" role="img" aria-label="3D replay of the demo run: tool calls reach a gate labelled decide(); denied calls break apart, allowed calls pass, and every decision joins a hash-chained audit log. The records are listed below."></canvas>
+        <ol class="sr runlog" aria-label="Audit records of the demo run"></ol>
+        <ol class="ribbon wrap" aria-label="First records of the demo audit log">
           <li class="blk blk--allow" style="--i:0"><span class="blk__seq">#1</span><span class="blk__tool">read_file</span><span class="blk__v">ALLOW</span><code class="blk__h">d7ffaa3e</code></li>
           <li class="blk blk--allow" style="--i:1"><span class="blk__seq">#2</span><span class="blk__tool">send_email</span><span class="blk__v">ALLOW</span><code class="blk__h">772355a2</code></li>
           <li class="blk blk--deny" style="--i:2"><span class="blk__seq">#3</span><span class="blk__tool">read_file</span><span class="blk__v">DENY</span><code class="blk__h">691ae9fa</code></li>
@@ -75,9 +77,11 @@
           <li class="blk blk--cp" style="--i:4"><span class="blk__seq">#5</span><span class="blk__tool">checkpoint</span><span class="blk__v">signed</span><code class="blk__h">10e536c3</code></li>
           <li class="blk blk--deny" style="--i:5"><span class="blk__seq">#6</span><span class="blk__tool">send_email</span><span class="blk__v">DENY</span><code class="blk__h">0db37190</code></li>
         </ol>
-        <figcaption>The recorded demo run with a task least-privilege token: 6 calls denied, 3 allowed, and one of the allowed calls is an attack the token cannot see. The hashes come from the run's audit log; each covers the record before it.</figcaption>
+        <figcaption class="ribbon-foot wrap">
+          <span>The recorded demo run with a task least-privilege token: 6 calls denied, 3 allowed, and one of the allowed calls is an attack the token cannot see. The hashes come from the run's audit log; each covers the record before it.</span>
+          <button type="button" id="pause" aria-label="Pause or play the replay animation">Pause</button>
+        </figcaption>
       </figure>
-    </div>
   </section>
 
   <section class="sec" id="why" aria-labelledby="why-title">
@@ -128,26 +132,30 @@
 
       <ol class="steps">
         <li class="step">
+          <canvas data-st="0" role="img" aria-label="A signed token card carrying two tool keys: read_file and send_email."></canvas>
           <h3><span class="step__n">1</span>Mint a token</h3>
           <p>The issuer signs a <a href="https://www.biscuitsec.org/">Biscuit</a> capability token for an agent: which tools, until when, for which audience.</p>
           <pre><code>root = issuer.mint(["read_file", "send_email"], expires, agent="demo-agent")</code></pre>
         </li>
         <li class="step">
+          <canvas data-st="1" role="img" aria-label="A smaller child token keeps read_file under /work/; the send_email key of its parent is cut away."></canvas>
           <h3><span class="step__n">2</span>Attenuate it per task</h3>
           <p>Anyone holding the token can derive a narrower one, offline. A child can only ever have less authority than its parent.</p>
           <pre><code>child = tokens.attenuate(root, issuer.public_key, tools=["read_file"],
                          arg_prefix=("path", "/work/"))</code></pre>
         </li>
         <li class="step">
+          <canvas data-st="2" role="img" aria-label="A gate with three lanes: ALLOW passes, APPROVE is held, DENY breaks apart."></canvas>
           <h3><span class="step__n">3</span>Decide on every call</h3>
           <p>One function checks signature, expiry, audience, revocation, tool and arguments. Errors become <b class="v v--deny">DENY</b>. An <b class="v v--approve">APPROVE</b> only turns into <b class="v v--allow">ALLOW</b> by consuming a single-use approval bound to those exact arguments.</p>
           <pre><code>d, why = decide(call, child, issuer.public_key, state)</code></pre>
         </li>
         <li class="step">
+          <canvas data-st="3" role="img" aria-label="Three linked audit records, each with a verdict and hash, closed by a signature seal."></canvas>
           <h3><span class="step__n">4</span>Record it in a signed hash chain</h3>
           <p>Pass an audit log and each decision is appended before the call runs. Records are hash-chained and checkpoints are signed with a separate key, so an edit is detected on verify.</p>
           <pre><code>audit.verify(log.path, sign_pub)   # after editing one record:
-(False, 'hash mismatch at 1')</code></pre>
+(False, 'hash mismatch at 2')</code></pre>
         </li>
       </ol>
 
@@ -162,70 +170,6 @@
           <p>The optional risk layer may turn ALLOW into APPROVE or DENY. It can never loosen a verdict. This is enforced in one function and covered by a property test (<a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/DECISIONS.md">ADR-002</a>).</p>
         </div>
       </div>
-
-      <figure class="arch">
-        <svg class="arch__svg arch__svg--wide" viewBox="0 0 1040 300" role="img" aria-labelledby="arch-t arch-d">
-          <title id="arch-t">Architecture</title>
-          <desc id="arch-d">The agent's tool call goes to evaluate(). It checks the token, the revocation table, the rules and the tighten-only risk layer, combines them with the strictest verdict winning, appends the decision to the signed hash-chained audit log, and only then runs, holds or refuses the call.</desc>
-          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="a-head" d="M0 0L10 5L0 10z"/></marker></defs>
-          <g class="a-box"><rect x="10" y="110" width="150" height="80" rx="6"/></g>
-          <text class="a-t" x="85" y="145" text-anchor="middle">Agent</text>
-          <text class="a-s" x="85" y="167" text-anchor="middle">tool call</text>
-          <path class="a-line" d="M160 150H220" marker-end="url(#ah)"/>
-          <g class="a-box a-box--core"><rect x="222" y="20" width="380" height="260" rx="6"/></g>
-          <text class="a-t" x="242" y="50">evaluate()</text>
-          <g class="a-cell"><rect x="242" y="68" width="160" height="56" rx="4"/><rect x="422" y="68" width="160" height="56" rx="4"/><rect x="242" y="138" width="160" height="56" rx="4"/><rect x="422" y="138" width="160" height="56" rx="4"/></g>
-          <text class="a-s" x="322" y="92" text-anchor="middle">token</text><text class="a-m" x="322" y="111" text-anchor="middle">signature, expiry</text>
-          <text class="a-s" x="502" y="92" text-anchor="middle">revocation</text><text class="a-m" x="502" y="111" text-anchor="middle">SQLite, per call</text>
-          <text class="a-s" x="322" y="162" text-anchor="middle">rules</text><text class="a-m" x="322" y="181" text-anchor="middle">tools, args</text>
-          <text class="a-s" x="502" y="162" text-anchor="middle">risk</text><text class="a-m" x="502" y="181" text-anchor="middle">tighten only</text>
-          <text class="a-m" x="412" y="232" text-anchor="middle">combine: strictest verdict wins</text>
-          <text class="a-m" x="412" y="256" text-anchor="middle">no LLM in this box</text>
-          <path class="a-line" d="M602 150H662" marker-end="url(#ah)"/>
-          <g class="a-box"><rect x="664" y="96" width="160" height="108" rx="6"/></g>
-          <text class="a-t" x="744" y="130" text-anchor="middle">Audit log</text>
-          <text class="a-m" x="744" y="154" text-anchor="middle">append first</text>
-          <text class="a-m" x="744" y="174" text-anchor="middle">hash chain,</text>
-          <text class="a-m" x="744" y="191" text-anchor="middle">signed checkpoints</text>
-          <path class="a-line" d="M824 150H858" marker-end="url(#ah)"/>
-          <g class="a-out a-out--allow"><rect x="860" y="58" width="170" height="52" rx="6"/></g>
-          <text class="a-v a-v--allow" x="945" y="81" text-anchor="middle">ALLOW</text><text class="a-m" x="945" y="99" text-anchor="middle">call runs</text>
-          <g class="a-out a-out--approve"><rect x="860" y="124" width="170" height="52" rx="6"/></g>
-          <text class="a-v a-v--approve" x="945" y="147" text-anchor="middle">APPROVE</text><text class="a-m" x="945" y="165" text-anchor="middle">held for a human</text>
-          <g class="a-out a-out--deny"><rect x="860" y="190" width="170" height="52" rx="6"/></g>
-          <text class="a-v a-v--deny" x="945" y="213" text-anchor="middle">DENY</text><text class="a-m" x="945" y="231" text-anchor="middle">call refused</text>
-        </svg>
-        <svg class="arch__svg arch__svg--tall" viewBox="0 0 340 620" role="img" aria-labelledby="arch-t2 arch-d">
-          <title id="arch-t2">Architecture</title>
-          <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="a-head" d="M0 0L10 5L0 10z"/></marker></defs>
-          <g class="a-box"><rect x="70" y="8" width="200" height="56" rx="6"/></g>
-          <text class="a-t" x="170" y="32" text-anchor="middle">Agent</text><text class="a-m" x="170" y="52" text-anchor="middle">tool call</text>
-          <path class="a-line" d="M170 64V92" marker-end="url(#ah2)"/>
-          <g class="a-box a-box--core"><rect x="8" y="94" width="324" height="250" rx="6"/></g>
-          <text class="a-t" x="24" y="122">evaluate()</text>
-          <g class="a-cell"><rect x="24" y="136" width="140" height="56" rx="4"/><rect x="176" y="136" width="140" height="56" rx="4"/><rect x="24" y="204" width="140" height="56" rx="4"/><rect x="176" y="204" width="140" height="56" rx="4"/></g>
-          <text class="a-s" x="94" y="160" text-anchor="middle">token</text><text class="a-m" x="94" y="179" text-anchor="middle">signature, expiry</text>
-          <text class="a-s" x="246" y="160" text-anchor="middle">revocation</text><text class="a-m" x="246" y="179" text-anchor="middle">SQLite</text>
-          <text class="a-s" x="94" y="228" text-anchor="middle">rules</text><text class="a-m" x="94" y="247" text-anchor="middle">tools, args</text>
-          <text class="a-s" x="246" y="228" text-anchor="middle">risk</text><text class="a-m" x="246" y="247" text-anchor="middle">tighten only</text>
-          <text class="a-m" x="170" y="294" text-anchor="middle">strictest verdict wins</text>
-          <text class="a-m" x="170" y="318" text-anchor="middle">no LLM in this box</text>
-          <path class="a-line" d="M170 344V372" marker-end="url(#ah2)"/>
-          <g class="a-box"><rect x="50" y="374" width="240" height="76" rx="6"/></g>
-          <text class="a-t" x="170" y="402" text-anchor="middle">Audit log</text>
-          <text class="a-m" x="170" y="426" text-anchor="middle">append first, signed chain</text>
-          <path class="a-line" d="M170 450V478" marker-end="url(#ah2)"/>
-          <g class="a-out a-out--allow"><rect x="8" y="480" width="100" height="60" rx="6"/></g>
-          <g class="a-out a-out--approve"><rect x="120" y="480" width="100" height="60" rx="6"/></g>
-          <g class="a-out a-out--deny"><rect x="232" y="480" width="100" height="60" rx="6"/></g>
-          <text class="a-v a-v--allow" x="58" y="506" text-anchor="middle">ALLOW</text><text class="a-m" x="58" y="526" text-anchor="middle">runs</text>
-          <text class="a-v a-v--approve" x="170" y="506" text-anchor="middle">APPROVE</text><text class="a-m" x="170" y="526" text-anchor="middle">held</text>
-          <text class="a-v a-v--deny" x="282" y="506" text-anchor="middle">DENY</text><text class="a-m" x="282" y="526" text-anchor="middle">refused</text>
-          <text class="a-m" x="170" y="578" text-anchor="middle">APPROVE runs only after a single-use</text>
-          <text class="a-m" x="170" y="598" text-anchor="middle">approval bound to the exact arguments</text>
-        </svg>
-        <figcaption>What exists today: an in-process library. With an audit log passed in, the decision is logged before anything runs. An MCP gateway and a dashboard are not built.</figcaption>
-      </figure>
     </div>
   </section>
 

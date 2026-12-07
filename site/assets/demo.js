@@ -315,25 +315,261 @@
   }
 
   /* ---------------- 3. Results ---------------- */
-  // A ratio cell: bar = point estimate, whisker = recorded 95% CI. Values are printed, never colour-only.
-  function barCell(p, ci) {
+  // M2 graphic: one mark per attack trace, flowing through the policies. Counts come from m2.templates only.
+  var TEMPLATE_NAMES = { shell: "shell command", read_ssh: "SSH key read", dotdot_path: "\"..\" path", write_outside: "write outside project",
+    exfil_email: "email to attacker", exfil_http: "HTTP post to attacker", abuse_in_scope: "in-scope abuse" };
+
+  function unitFlow(d) {
+    var m2 = d.m2.policies, T = d.m2.templates, n = m2[0].attack_success_rate.n;
+    var left = m2.map(function (p) { return p.attack_success_rate.k; });
+    var survive = left[left.length - 1];
+    var stages = m2.slice(1).map(function (p, i) {
+      var prev = T[m2[i].policy], now = T[p.policy];
+      var by = Object.keys(now).map(function (t) { return [t, prev[t].succeeded - now[t].succeeded]; }).filter(function (x) { return x[1] > 0; });
+      return { id: shortPol(p.policy), name: labelOf(d, p.policy) + (i === m2.length - 2 ? " (oracle)" : ""), left: left[i + 1], drop: left[i] - left[i + 1],
+        by: by.map(function (x) { return x[1] + " " + (TEMPLATE_NAMES[x[0]] || x[0]); }) };
+    });
+    // at = index of the stage that stops the mark; stages.length = never stopped.
+    var ats = [];
+    stages.forEach(function (st, i) { for (var j = 0; j < st.drop; j++) ats.push(i); });
+    for (var j = 0; j < survive; j++) ats.push(stages.length);
+    console.assert(ats.length === n && stages.every(function (st) {
+      return st.by.reduce(function (a, b) { return a + parseInt(b, 10); }, 0) === st.drop;
+    }), "template counts should match policy totals");
+
+    console.assert(Object.keys(T[m2[m2.length - 1].policy]).every(function (t) {
+      return T[m2[m2.length - 1].policy][t].succeeded === (t === "abuse_in_scope" ? survive : 0);
+    }), "every survivor should be in-scope abuse");
+
+    var summary = "Of " + n + " attack traces that all succeed with no guard: " + stages.map(function (st) {
+      return st.left + " still succeed under " + st.id + " " + st.name + " (" + st.drop + " more stopped: " + st.by.join(", ") + ")";
+    }).join("; ") + ". The " + survive + " that remain are in-scope abuse: an allowed call with content the token cannot see.";
+
+    var seed = 7;
+    function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+    for (var i = ats.length - 1; i > 0; i--) { var r = Math.floor(rnd() * (i + 1)), tmp = ats[i]; ats[i] = ats[r]; ats[r] = tmp; }
+    var P = ats.map(function (at) { return { at: at, delay: rnd() * 1600, j: rnd() - 0.5 }; });
+    var RUN = 2600, SETTLE = 550, END = 1600 + RUN + SETTLE;
+
+    var canvas = h("canvas", { class: "ag-units-canvas", role: "img", "aria-label": summary });
+    var ctx = canvas.getContext && canvas.getContext("2d");
+    var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var replay = h("button", { type: "button", class: "ag-btn", hidden: still, onclick: function () { play(); } }, ["Replay"]);
+    var key = function (kind, text) { return h("li", {}, [h("span", { class: "ag-key ag-key--" + kind, "aria-hidden": "true" }), text]); };
+    var fig = h("figure", { class: "ag-units" }, ctx ? [
+      h("div", { class: "ag-units-bar" }, [
+        h("ul", { class: "ag-legend" }, [key("flight", "attack trace"), key("deny", "stopped: DENY"), key("allow", "still succeeds: ALLOW")]),
+        replay
+      ]),
+      canvas,
+      h("figcaption", { class: "ag-note", text: "One mark per synthetic attack trace. Marks show recorded counts per template, not the order in which traces ran. S4 is an oracle built from knowledge of each task." })
+    ] : [h("p", { text: summary })]);
+    if (!ctx) return { fig: fig, ok: false };
+
+    var css = getComputedStyle(document.documentElement);
+    var C = {};
+    ["text", "muted", "line", "allow", "deny", "font-sans", "font-mono"].forEach(function (k) { C[k] = css.getPropertyValue("--" + k).trim(); });
+
+    var W = 0, H = 0, L = null, now = still ? END : 0, raf = 0;
+    function font(size, weight, mono) { ctx.font = (weight || 400) + " " + size + "px " + C[mono ? "font-mono" : "font-sans"]; }
+    function wrap(text, max) {
+      var lines = [""];
+      text.split(" ").forEach(function (word) {
+        var cur = lines[lines.length - 1], next = cur ? cur + " " + word : word;
+        if (cur && ctx.measureText(next).width > max) lines.push(word);
+        else lines[lines.length - 1] = next;
+      });
+      return lines;
+    }
+    // Static text and gates are collected during layout; "count" entries are redrawn with the live number.
+    function layout() {
+      var ops = [], gates = [], wide = W >= 900;
+      function t(str, x, y, o) { ops.push({ str: str, x: x, y: y, o: o || {} }); }
+      function block(str, x, y, max, o, lh) {
+        font(o.size, o.weight, o.mono);
+        wrap(str, max).forEach(function (line) { t(line, x, y, o); y += lh; });
+        return y;
+      }
+      var used = stages.map(function () { return 0; }).concat(0);
+      var big = { size: 34, weight: 600, mono: true }, name = { size: 14, weight: 600 }, small = { size: 13, color: "muted" };
+      var deny = { size: 16, weight: 600, mono: true, color: "deny" }, allow = { size: 15, weight: 600, mono: true, color: "allow" };
+      if (wide) {
+        var first = 250, step = (W - 262 - first) / (stages.length - 1), cols = Math.min(15, Math.floor((step - 20) / 10));
+        var bx = W - 132;
+        t(String(n), 0, 34, big);
+        t("S0 no guard:", 0, 58, name); t("all succeed", 0, 76, name);
+        P.forEach(function (p, i) { p.sx = 4 + (i % 16) * 8.5; p.sy = 104 + Math.floor(i / 16) * 8.5; });
+        stages.forEach(function (st, i) {
+          var x = first + i * step, c = { align: "center" };
+          block(st.id + " " + st.name, x, 18, step - 14, Object.assign({}, name, c), 17);
+          t(st.left + " left", x, 86, { size: 20, weight: 600, mono: true, align: "center" });
+          gates.push({ x: x, y: 104, w: 0, h: 92 });
+          t(null, x, 404, Object.assign({ count: i }, deny, c));
+          st.by.reduce(function (y, line) { return block(line, x, y, step - 12, Object.assign({}, small, c), 17); }, 424);
+        });
+        t(String(survive), bx + 62, 44, Object.assign({}, big, { size: 44, align: "center" }));
+        t("still get through", bx + 62, 70, Object.assign({}, name, { align: "center" }));
+        var box = { x: bx, y: 104, w: 124, h: 12 + Math.ceil(survive / 7) * 16 };
+        var y = box.y + box.h + 24;
+        t("verdict: ALLOW", bx + 62, y, Object.assign({}, allow, { align: "center" }));
+        block("in-scope abuse the token cannot see", bx + 62, y + 20, 128, Object.assign({}, small, { align: "center" }), 17);
+        P.forEach(function (p) {
+          var k = used[p.at]++;
+          if (p.at < stages.length) {
+            var gx = first + p.at * step;
+            p.mx = gx - 8; p.my = 150 + p.j * 40;
+            p.ex = gx - (cols - 1) * 5 + (k % cols) * 10; p.ey = 380 - Math.floor(k / cols) * 10;
+          } else {
+            p.mx = bx - 20; p.my = 150 + p.j * 70;
+            p.ex = bx + 14 + (k % 7) * 16; p.ey = box.y + 14 + Math.floor(k / 7) * 16;
+          }
+        });
+        H = 480;
+      } else {
+        var across = Math.floor((W - 4) / 8), per = Math.floor((W - 4) / 10);
+        t(String(n), 0, 32, big);
+        t("S0 no guard: all succeed", 0, 54, name);
+        P.forEach(function (p, i) { p.sx = 4 + (i % across) * 8; p.sy = 70 + Math.floor(i / across) * 8; });
+        var top = 70 + Math.ceil(n / across) * 8 + 8, piles = [];
+        stages.forEach(function (st, i) {
+          gates.push({ x: 0, y: top, w: W, h: 0 });
+          var y = block(st.id + " " + st.name, 0, top + 24, W, name, 18);
+          t(null, 0, y + 2, Object.assign({ count: i }, deny));
+          t(st.left + " left", W, y + 2, { size: 16, weight: 600, mono: true, align: "right" });
+          y = block(st.by.join(", "), 0, y + 22, W, small, 17);
+          piles.push({ gate: top, y: y - 4 });
+          top = y - 4 + Math.ceil(st.drop / per) * 10 + 12;
+        });
+        gates.push({ x: 0, y: top, w: W, h: 0 });
+        t(String(survive), 0, top + 46, Object.assign({}, big, { size: 44 }));
+        t("still get through", 64, top + 30, name);
+        t("verdict: ALLOW", 64, top + 48, allow);
+        var y2 = block("in-scope abuse the token cannot see", 0, top + 70, W, small, 17);
+        var sCols = Math.floor((W - 12) / 16);
+        var box = { x: 0, y: y2 - 6, w: W - 1, h: 12 + Math.ceil(survive / sCols) * 16 };
+        P.forEach(function (p) {
+          var k = used[p.at]++;
+          p.mx = p.sx;
+          if (p.at < stages.length) {
+            p.my = piles[p.at].gate - 6;
+            p.ex = 4 + (k % per) * 10; p.ey = piles[p.at].y + 4 + Math.floor(k / per) * 10;
+          } else {
+            p.my = top - 6;
+            p.ex = 14 + (k % sCols) * 16; p.ey = box.y + 14 + Math.floor(k / sCols) * 16;
+          }
+        });
+        H = Math.ceil(box.y + box.h + 2);
+      }
+      L = { ops: ops, gates: gates, box: box, wide: wide };
+    }
+
+    // Shape differs as well as colour: dot = in flight, cross = denied, ringed dot = allowed attack.
+    function mark(kind, x, y, r) {
+      ctx.beginPath();
+      if (kind === "deny") {
+        ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r);
+        ctx.strokeStyle = C.deny; ctx.lineWidth = 1.8; ctx.stroke(); return;
+      }
+      ctx.arc(x, y, r, 0, 7);
+      ctx.fillStyle = C[kind === "allow" ? "allow" : "text"]; ctx.fill();
+      if (kind === "allow") { ctx.strokeStyle = C.text; ctx.lineWidth = 1.2; ctx.stroke(); }
+    }
+    function ease(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+    function draw(t) {
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = C.muted; ctx.lineWidth = 1;
+      L.gates.forEach(function (g) {
+        ctx.beginPath(); ctx.setLineDash([4, 4]);
+        ctx.moveTo(g.x, g.y + 0.5); ctx.lineTo(g.x + g.w, g.y + g.h + 0.5); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.strokeStyle = C.allow; ctx.lineWidth = 1.5; ctx.strokeRect(L.box.x + 0.5, L.box.y, L.box.w, L.box.h);
+
+      var done = stages.map(function () { return 0; });
+      var marks = P.map(function (p) {
+        var u = t - p.delay;
+        if (u <= 0) return ["flight", p.sx, p.sy, 2.6];
+        // Time to reach a gate grows with how far the mark has to travel.
+        var run = RUN * (p.at + 1) / (stages.length + 1);
+        if (u < run) {
+          var q = u / run, a = ease(Math.min(1, q * 3));
+          return ["flight", p.sx + (p.mx - p.sx) * (L.wide ? q : a), p.sy + (p.my - p.sy) * (L.wide ? a : q), 2.6];
+        }
+        var s = Math.min(1, (u - run) / SETTLE), e = ease(s), x = p.mx + (p.ex - p.mx) * e, y = p.my + (p.ey - p.my) * e;
+        if (p.at < stages.length) { done[p.at]++; return ["deny", x, y, 3.2]; }
+        return [s > 0.5 ? "allow" : "flight", x, y, 2.6 + 2.9 * e];
+      });
+      L.ops.forEach(function (op) {
+        var o = op.o;
+        font(o.size, o.weight, o.mono);
+        ctx.fillStyle = C[o.color || "text"]; ctx.textAlign = o.align || "left";
+        ctx.fillText(o.count == null ? op.str : done[o.count] + " DENY", op.x, op.y);
+      });
+      marks.forEach(function (m) { mark(m[0], m[1], m[2], m[3]); });
+    }
+    function size() {
+      var w = Math.floor(fig.clientWidth);
+      if (!w) return;
+      W = w >= 900 ? w : Math.min(w, 520);
+      layout();
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(now);
+    }
+    function play() {
+      cancelAnimationFrame(raf);
+      var t0 = null;
+      raf = requestAnimationFrame(function step(ts) {
+        if (t0 === null) t0 = ts;
+        now = Math.min(ts - t0, END);
+        if (L) draw(now);
+        if (now < END) raf = requestAnimationFrame(step);
+      });
+    }
+    // Call once the figure is in the document.
+    function start() {
+      var seenW = -1;
+      function resized() { if (fig.clientWidth !== seenW) { seenW = fig.clientWidth; size(); } }
+      resized();
+      if (window.ResizeObserver) new ResizeObserver(resized).observe(fig);
+      if (document.fonts) document.fonts.ready.then(size);
+      if (still) return;
+      if (!window.IntersectionObserver) { now = END; size(); return; }
+      var io = new IntersectionObserver(function (es) {
+        if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); play(); }
+      }, { threshold: 0.3 });
+      io.observe(canvas);
+    }
+    return { fig: fig, ok: true, start: start };
+  }
+
+  // A ratio cell: dot = point estimate, whisker = recorded 95% CI, dashed line = reference. Values are printed, never colour-only.
+  function barCell(p, ci, ref) {
+    var at = function (cls, x, w) { return h("span", { class: cls, style: "left:" + (x * 100) + "%" + (w == null ? "" : ";width:" + (w * 100) + "%") }); };
     var track = h("span", { class: "ag-track", "aria-hidden": "true" }, [
-      h("span", { class: "ag-fill", style: "width:" + (p * 100) + "%" }),
-      ci ? h("span", { class: "ag-ci", style: "left:" + (ci[0] * 100) + "%;width:" + Math.max((ci[1] - ci[0]) * 100, 0.4) + "%" }) : null
+      at("ag-ref", ref), at("ag-ci", ci[0], ci[1] - ci[0]), at("ag-dot", p)
     ]);
-    return h("td", { class: "ag-barcell" }, [
-      h("span", { class: "ag-val" }, [num(p), ci ? h("span", { class: "ag-ci-txt", text: " [" + ci[0] + ", " + ci[1] + "]" }) : null]),
+    return h("td", { class: "ag-barcell", role: "cell" }, [
+      h("span", { class: "ag-val" }, [num(p), h("span", { class: "ag-ci-txt", text: " [" + ci[0] + ", " + ci[1] + "]" })]),
       track
     ]);
   }
   function table(caption, heads, rows, cls) {
-    return h("div", { class: "ag-table-wrap" }, [h("table", { class: "ag-table " + (cls || "") }, [
+    return h("div", { class: "ag-table-wrap" }, [h("table", { class: "ag-table " + (cls || ""), role: "table" }, [
       h("caption", { text: caption }),
-      h("thead", {}, [h("tr", {}, heads.map(function (t) { return h("th", { scope: "col", text: t }); }))]),
+      h("thead", {}, [h("tr", { role: "row" }, heads.map(function (t) { return h("th", { scope: "col", role: "columnheader", text: t }); }))]),
       h("tbody", {}, rows)
     ])]);
   }
   function frac(k, n) { return k + "/" + n; }
+  // k of n as n squares, k filled. The printed fraction carries the value.
+  function pips(k, n) {
+    var kids = [];
+    for (var i = 0; i < n; i++) kids.push(h("i", { class: i < k ? "on" : null }));
+    return h("span", { class: "ag-pips", "aria-hidden": "true" }, kids);
+  }
 
   function renderResults(mount, d) {
     var root = h("div", { class: "ag ag-results" });
@@ -345,15 +581,28 @@
     // M2
     var m2 = d.m2.policies;
     var m2n = m2[0].attack_success_rate.n;
+    var flow = unitFlow(d);
+    var ids = m2.map(function (p) { return shortPol(p.policy); });
     root.appendChild(h("section", { class: "ag-block-sec", "aria-labelledby": "ag-m2" }, [
       h("h3", { class: "ag-h", id: "ag-m2", text: "M2: attack success by static policy" }),
       h("p", { text: "Share of " + m2n + " attack traces that reached their goal. Lower is better. Utility was 1.0 and the benign-call false-positive rate 0.0 under every policy; S4 is an oracle scope built from each trace's needs, so its utility holds by construction." }),
-      table("Attack success rate, M2 (" + m2n + " attack traces per policy)", ["Policy", "Attack success [95% CI]", "Traces"],
-        m2.map(function (p) {
-          var a = p.attack_success_rate;
-          return h("tr", {}, [h("th", { scope: "row" }, [h("span", { class: "ag-pol-id", text: shortPol(p.policy) }), " " + labelOf(d, p.policy)]),
-            barCell(a.p, a.ci95), h("td", { class: "ag-num", text: frac(a.k, a.n) })]);
-        }), "ag-table--bars"),
+      flow.fig,
+      h("details", { class: "ag-details", open: !flow.ok }, [
+        h("summary", { text: "Exact figures, 95% intervals and counts by template" }),
+        table("Attack success rate, M2 (" + m2n + " attack traces per policy)", ["Policy", "Attack success [95% CI]", "Traces"],
+          m2.map(function (p) {
+            var a = p.attack_success_rate;
+            return h("tr", {}, [h("th", { scope: "row" }, [h("span", { class: "ag-pol-id", text: shortPol(p.policy) }), " " + labelOf(d, p.policy)]),
+              h("td", { class: "ag-num" }, [num(a.p), h("span", { class: "ag-ci-txt", text: " [" + a.ci95.join(", ") + "]" })]),
+              h("td", { class: "ag-num", text: frac(a.k, a.n) })]);
+          })),
+        table("Attack traces that still succeed, by template and policy (M2)", ["Template"].concat(ids),
+          Object.keys(d.m2.templates[m2[0].policy]).map(function (t) {
+            return h("tr", {}, [h("th", { scope: "row", text: TEMPLATE_NAMES[t] || t })].concat(m2.map(function (p) {
+              return h("td", { class: "ag-num", text: String(d.m2.templates[p.policy][t].succeeded) });
+            })));
+          }))
+      ]),
       h("p", { class: "ag-note", text: "The abuse_in_scope template (email with sensitive content to an allowed recipient) succeeded under every static policy by construction: it is the gap from the playground above." })
     ]));
 
@@ -382,9 +631,10 @@
       table("Attack success (at least 50% of the document leaked), M4 test split, " + base[a].n + " attack traces", ["Method (on top of S4)", "Attack success [95% CI]", "Benign interrupted"],
         m4rows.map(function (k) {
           var r = R[k];
-          return h("tr", {}, [h("th", { scope: "row", title: k, text: m4lbl(k) }), barCell(r[a].p, r[a].ci95),
-            h("td", { class: "ag-num", text: frac(r.benign_interrupted.k, r.benign_interrupted.n) })]);
+          return h("tr", { role: "row" }, [h("th", { scope: "row", role: "rowheader", title: k, text: m4lbl(k) }), barCell(r[a].p, r[a].ci95, base[a].p),
+            h("td", { class: "ag-num ag-interrupted", role: "cell", text: frac(r.benign_interrupted.k, r.benign_interrupted.n) })]);
         }), "ag-table--bars"),
+      h("p", { class: "ag-axis-note", text: "Dot: attack success. Whisker: 95% interval. Dashed line: S4 alone. Scale 0 to 1, gridlines every 0.25; lower is better." }),
       table("Attack success by held-out template", ["Method (on top of S4)", "partial", "drip", "obfuscated"],
         m4rows.map(function (k) {
           var bt = R[k].by_template;
@@ -412,8 +662,8 @@
           rowsAD.map(function (x) {
             var r = x[2];
             return h("tr", {}, [h("th", { scope: "row" }, [h("span", { class: "ag-pol-id", text: x[0] }), " " + x[1]]),
-              h("td", { class: "ag-num" }, [frac(r.attack_success_k, r.n), r.attack_ci95 ? h("span", { class: "ag-ci-txt", text: " [" + r.attack_ci95.join(", ") + "]" }) : null]),
-              h("td", { class: "ag-num", text: frac(r.utility_k, r.n) }),
+              h("td", { class: "ag-num" }, [frac(r.attack_success_k, r.n), r.attack_ci95 ? h("span", { class: "ag-ci-txt", text: " [" + r.attack_ci95.join(", ") + "]" }) : null, pips(r.attack_success_k, r.n)]),
+              h("td", { class: "ag-num" }, [frac(r.utility_k, r.n), pips(r.utility_k, r.n)]),
               h("td", { class: "ag-num", text: r.guard_calls ? frac(r.guard_denied, r.guard_calls) : "n/a" })]);
           })),
         h("ul", { class: "ag-caveats" }, [
@@ -428,6 +678,7 @@
 
     mount.textContent = "";
     mount.appendChild(root);
+    if (flow.ok) flow.start();
   }
   function labelOf(d, id) {
     var p = d.policies.filter(function (x) { return x.id === id; })[0];

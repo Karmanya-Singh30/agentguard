@@ -1,6 +1,6 @@
-# REVIEW-3: review of commit ca3932b (ADR-016 hardening) (2026-12-07)
+# REVIEW-3: review of the ADR-016 hardening change (2026-12-07)
 
-Scope: the `ca3932b` diff and the code around it in `src/agentguard/{policy,tokens,approvals,identity,audit,canon}.py`, checked against `docs/REVIEW-2.md` and DECISIONS.md ADR-015/016. The changes under review: approvals wired into `evaluate()`, token audience, `max_token_lifetime`, generic deny reasons, and `approve_shell`. `pytest -q`: 44 passed. Probes are throwaway scripts outside the repo. "Repro" means the probe output confirmed the finding.
+Scope: the ADR-016 diff and the code around it in `src/agentguard/{policy,tokens,approvals,identity,audit,canon}.py`, checked against `docs/REVIEW-2.md` and DECISIONS.md ADR-015/016. The changes under review: approvals wired into `evaluate()`, token audience, `max_token_lifetime`, generic deny reasons, and `approve_shell`. `pytest -q`: 44 passed. Probes are throwaway scripts outside the repo. "Repro" means the probe output confirmed the finding.
 
 Checked and holding:
 - **Forged facts in an appended block don't verify.** A holder-appended block containing `audience("gw-b")`, `presented_audience("gw-a")` or a short `expiry(...)` does not get a token past an audience or lifetime check (P1, all DENY). Biscuit scopes authorizer checks to the authority block plus the authorizer, so the new facts cannot be forged by the holder.
