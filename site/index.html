@@ -58,10 +58,11 @@
         <p class="status">Research prototype. Not production-ready. Not externally audited.</p>
         <h1 id="hero-title">Stop a prompt&#8209;injected agent's tool calls before they run.</h1>
         <div class="story__sub">
-          <p>400 attack traces, replayed against stricter and stricter capability tokens. Synthetic traces written by this project: they describe these templates, not real agents. <b>56 still get through.</b> <span class="story__cue">Scroll to run them.</span></p>
+          <p>400 attack traces, one mark each, replayed against stricter and stricter capability tokens. Synthetic traces written by this project: they describe these templates, not real agents. <b>56 still get through.</b></p>
           <div class="actions">
+            <button type="button" class="btn" id="replay" hidden>Replay</button>
+            <a class="btn" href="#policies">Policy by policy</a>
             <a class="btn btn--primary" href="#demo">Try the policy demo</a>
-            <a class="btn" href="https://github.com/Karmanya-Singh30/agentguard">Read the code on GitHub</a>
           </div>
         </div>
       </div>
@@ -125,7 +126,7 @@
             <path d="M52 158H248" stroke="#15120e" stroke-width="2" stroke-dasharray="3 7"/>
             <g fill="#15120e"><circle cx="64" cy="115" r="8"/><circle cx="64" cy="199" r="8"/></g>
             <g font-size="19"><text x="86" y="121">read_file</text><text x="86" y="205">send_email</text></g>
-            <g transform="translate(208 258) rotate(-12)"><circle r="36" fill="#2431c9"/><circle r="29" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><text y="5" font-size="13" font-weight="700" text-anchor="middle" style="fill:#fff">SIGNED</text></g>
+            <g class="seal" transform="translate(208 258) rotate(-12)"><circle r="36" fill="#2431c9"/><circle r="29" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><text y="5" font-size="13" font-weight="700" text-anchor="middle" style="fill:#fff">SIGNED</text></g>
           </svg>
           <h3>1. Mint a token</h3>
           <p>The issuer signs a <a href="https://www.biscuitsec.org/">Biscuit</a> capability token: which tools, until when, for which audience.</p>
@@ -139,7 +140,7 @@
             <circle cx="64" cy="115" r="7" fill="#f4f0e6"/>
             <text x="86" y="121" font-size="16" font-weight="700" style="fill:#f4f0e6">read_file /work/</text>
             <text x="86" y="205" font-size="19" opacity=".7">send_email</text>
-            <path d="M78 199H206" stroke="#15120e" stroke-width="4"/>
+            <path class="strike" d="M78 199H206" stroke="#15120e" stroke-width="4"/>
             <text class="d" x="150" y="272" font-size="24" text-anchor="middle">ONLY EVER LESS</text>
           </svg>
           <h3>2. Narrow it</h3>
@@ -152,9 +153,9 @@
             <text x="150" y="53" font-size="14" text-anchor="middle" style="fill:#f4f0e6">tool call + token</text>
             <path d="M150 70V94m-9-10 9 11 9-11" fill="none" stroke="#15120e" stroke-width="4"/>
             <g font-size="38" text-anchor="middle">
-              <g transform="translate(150 132) rotate(-5)"><rect x="-95" y="-29" width="190" height="56" fill="none" stroke="#0d6636" stroke-width="5"/><text class="d" y="13" style="fill:#0d6636">ALLOW</text></g>
-              <g transform="translate(150 202) rotate(3)"><rect x="-95" y="-29" width="190" height="56" fill="none" stroke="#845100" stroke-width="5" stroke-dasharray="14 6"/><text class="d" y="13" style="fill:#845100">APPROVE</text></g>
-              <g transform="translate(150 272) rotate(-3)"><rect x="-95" y="-29" width="190" height="56" fill="#b3200f"/><text class="d" y="13" style="fill:#fff">DENY</text></g>
+              <g class="stamp" transform="translate(150 132) rotate(-5)"><rect x="-95" y="-29" width="190" height="56" fill="none" stroke="#0d6636" stroke-width="5"/><text class="d" y="13" style="fill:#0d6636">ALLOW</text></g>
+              <g class="stamp" transform="translate(150 202) rotate(3)"><rect x="-95" y="-29" width="190" height="56" fill="none" stroke="#845100" stroke-width="5" stroke-dasharray="14 6"/><text class="d" y="13" style="fill:#845100">APPROVE</text></g>
+              <g class="stamp" transform="translate(150 272) rotate(-3)"><rect x="-95" y="-29" width="190" height="56" fill="#b3200f"/><text class="d" y="13" style="fill:#fff">DENY</text></g>
             </g>
           </svg>
           <h3>3. Decide</h3>
@@ -189,6 +190,27 @@
           <p>The optional risk layer may turn ALLOW into APPROVE or DENY. It can never loosen a verdict. This is enforced in one function and covered by a property test (<a href="https://github.com/Karmanya-Singh30/agentguard/blob/main/DECISIONS.md">ADR-002</a>).</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="sec" id="policies" aria-labelledby="pol-title">
+    <div class="wrap">
+      <h2 id="pol-title">Policy by policy</h2>
+      <p class="pol-intro">The same 400 marks, sorted by attack template. No mark is added or removed; each only changes from &ldquo;got through&rdquo; to &ldquo;denied&rdquo;.</p>
+      <div class="scrolly">
+        <div class="stick" aria-hidden="true">
+          <p class="count"><span id="count">400</span> of 400 attacks still get through</p>
+          <canvas id="grid"></canvas>
+        </div>
+        <ol class="pol">
+        <li><p class="n">S0 &middot; 400 of 400</p><h3>No guard</h3><p>Every call runs. All 400 attack traces reach their goal.</p></li>
+        <li><p class="n">S1 &middot; 223 of 400 &middot; <b class="v v--deny">DENY</b> 177 more</p><h3>Tool allowlist (no shell)</h3><p>The allowlist stops the 61 shell traces. The other 116 (SSH key read, <code>..</code> path) fail closed because a guarded path containing <code>..</code> is always rejected.</p></li>
+        <li><p class="n">S2 &middot; 173 of 400 &middot; <b class="v v--deny">DENY</b> 50 more</p><h3>+ path prefix</h3><p>Paths must start with <code>/work/proj/</code>. The 50 writes outside it are denied.</p></li>
+        <li><p class="n">S3 &middot; 109 of 400 &middot; <b class="v v--deny">DENY</b> 64 more</p><h3>+ recipients</h3><p>Email may only go to internal addresses. The 64 emails to an attacker are denied.</p></li>
+        <li><p class="n">S4 &middot; 56 of 400 &middot; <b class="v v--deny">DENY</b> 53 more</p><h3>Task least privilege</h3><p>Only the tools the task needs, so the 53 HTTP posts are denied. This is an oracle, built from knowledge of each task: treat it as an upper bound. The 56 left use an allowed tool and recipient with the wrong content.</p></li>
+        </ol>
+      </div>
+      <p class="pol-fine">Source: <code>benchmarks/results/m2.json</code>. M2 produced no APPROVE verdicts, so none are drawn. Marks show recorded counts per template, not the order traces ran in.</p>
     </div>
   </section>
 
