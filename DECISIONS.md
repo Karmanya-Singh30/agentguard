@@ -110,3 +110,14 @@ Status of REVIEW-1 items previously marked resolved, stated honestly:
 - Tokens minted before ADR-016 have no `expiry` fact and are denied under the default `Rules()` (re-mint, or set `max_token_lifetime=None`).
 - Approvals table gained a `requester` column: pre-ADR-017 approval DB files are incompatible (recreate them).
 
+
+## ADR-018: fixes from the pre-publication audit (2026-12-07)
+- Audit readers split on LF only: U+2028/U+2029/U+0085 in a tool name used to make the log unreadable.
+- A log with no signed checkpoint does not verify. Reopening verifies the whole file, pins `every` from configuration
+  and refuses an unsigned tail unless `recover=True`. A failed write or signature latches the writer. Checkpoint and
+  header records may not carry extra fields. Residual: after an fsync error the last record may say ALLOW for a call
+  that was denied.
+- Tool identity must name the called tool (`server/tool`) and is checked after the token, so a bad token cannot pin.
+- Approvals are checked against the same flattened args the call runs with (paths resolved once).
+- Keys that collide after NFKC and surrogate characters are rejected; `attenuate` refuses a path prefix on a key that
+  does not get `..` rejection.

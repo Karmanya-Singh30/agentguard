@@ -15,6 +15,8 @@ from biscuit_auth import (
     PublicKey,
 )
 
+from .canon import PATH_SUFFIXES, _is_path_key
+
 UTC = dt.UTC
 MAX_AUTH_TIME = dt.timedelta(milliseconds=100)  # Biscuit default is 1 ms (spurious DENY under load)
 
@@ -71,6 +73,8 @@ def attenuate(token: str, public_key: PublicKey, *, tools: list[str] | None = No
     ex_par = {f"x{i}": t for i, t in enumerate(ex)}
     if arg_prefix is not None:
         k, pre = arg_prefix
+        if pre.startswith(("/", "\\")) and not _is_path_key(k):  # '..' is only rejected for path-like keys
+            raise ValueError(f"path prefix on {k!r}: use a key ending in one of {PATH_SUFFIXES}")
         blk.merge(BlockBuilder(f"check if {ex_src}arg({{k}}, $v), $v.starts_with({{p}});",
                                {"k": k, "p": pre, **ex_par}))
     if arg_in is not None:

@@ -145,7 +145,7 @@
         </li>
         <li class="step">
           <h3><span class="step__n">4</span>Record it in a signed hash chain</h3>
-          <p>Each decision is appended before the call runs. Records are hash-chained and checkpoints are signed with a separate key, so an edit is detected on verify.</p>
+          <p>Pass an audit log and each decision is appended before the call runs. Records are hash-chained and checkpoints are signed with a separate key, so an edit is detected on verify.</p>
           <pre><code>audit.verify(log.path, sign_pub)   # after editing one record:
 (False, 'hash mismatch at 1')</code></pre>
         </li>
@@ -224,7 +224,7 @@
           <text class="a-m" x="170" y="578" text-anchor="middle">APPROVE runs only after a single-use</text>
           <text class="a-m" x="170" y="598" text-anchor="middle">approval bound to the exact arguments</text>
         </svg>
-        <figcaption>What exists today: an in-process library. The decision is logged before anything runs. An MCP gateway and a dashboard are not built.</figcaption>
+        <figcaption>What exists today: an in-process library. With an audit log passed in, the decision is logged before anything runs. An MCP gateway and a dashboard are not built.</figcaption>
       </figure>
     </div>
   </section>
@@ -235,6 +235,7 @@
       <p class="intro">Pick a policy and watch which of the injected agent's calls it lets through, replayed from real library output.</p>
     </div>
     <div id="demo-root"></div>
+    <noscript><p class="wrap intro">The policy demo, audit chain and results tables need JavaScript. The same numbers are in the repository's README.</p></noscript>
   </section>
 
   <section id="audit" aria-label="Audit log">
@@ -267,7 +268,7 @@
         <li><h3>Shell strings are unconstrained</h3><p>Argument checks are string and prefix based. A shell command string cannot be limited this way; the opt-in shell approval rule matches tool names and can be evaded by renaming.</p></li>
         <li><h3>Audit log needs an anchor</h3><p>Without an externally stored head anchor, truncation after the last checkpoint and rollback to an earlier checkpoint are not detectable. Anyone with the signing key can rewrite history.</p></li>
         <li><h3>No external audit</h3><p>No one outside the project has reviewed the security of this code. It is not production-ready.</p></li>
-        <li><h3>Docker and CI not run</h3><p>A Dockerfile and a CI workflow are in the repo but have not been executed.</p></li>
+        <li><h3>Docker not verified</h3><p>The Dockerfile has never been built. CI runs lint and tests only.</p></li>
       </ul>
     </div>
   </section>

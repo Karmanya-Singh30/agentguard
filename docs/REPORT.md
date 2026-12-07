@@ -108,6 +108,18 @@ for the egress row; the cause was Biscuit's default 1 ms authorization limit, si
 Run a larger AgentDojo / ASB evaluation with non-oracle policies (ADR-005); MCP proxy; Merkle-tree audit with consistency proofs; key-bound
 tokens; adaptive attackers against the scorer (including obfuscation and denial-feedback leaks); external security review.
 
+## 6. Verification status (2026-12-07)
+- 69 tests and ruff pass locally; CI runs both on Ubuntu and Windows.
+- Four internal review rounds (`docs/REVIEW-1.md` to `REVIEW-3.md`, ADR-018). The last one found four serious defects
+  that the earlier three missed: a crafted tool name could make the audit log unreadable; a log with unsigned or forged
+  content could verify or be adopted by the writer; a failed audit write did not stop later appends; and tool-identity
+  pinning did not check that the identity named the called tool. All four have fixes and regression tests
+  (`tests/test_hardening.py`). The fixes themselves have had no independent review.
+- Demo site checked in Chromium at desktop, tablet and phone widths; not in Firefox, Safari, on a real phone or with a
+  screen reader.
+- Not done: external security audit, Docker build, multi-process audit writers, a real-agent evaluation beyond the small
+  AgentDojo run.
+
 ## References
 Only items listed in `docs/research/literature.md` and `competitors.md` are referenced above; see their source registers
 for URLs and confidence levels. No additional citations are made in this draft.

@@ -7,13 +7,12 @@
   /* ---------- scroll story ---------- */
   if (window.gsap && window.ScrollTrigger) {
     gsap.registerPlugin(ScrollTrigger);
-    gsap.matchMedia().add("(min-width: 901px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)", function () {
-      var tl = gsap.timeline({ scrollTrigger: { trigger: "#why .split", start: "top 96px", end: "+=900", pin: true, scrub: 0.5 } });
+    gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", function () {
+      var tl = gsap.timeline({ scrollTrigger: { trigger: "#why .trace", start: "top 75%", once: true } });
       gsap.utils.toArray("#why .trace__row:not(.trace__row--input)").forEach(function (row) {
-        var v = row.querySelector(".v");
-        tl.fromTo(v, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" })
-          .fromTo(row, { boxShadow: "inset 0px 0 0 0 " + getComputedStyle(v).color },
-                  { boxShadow: "inset 3px 0 0 0 " + getComputedStyle(v).color, duration: 0.3 }, "<");
+        var v = row.querySelector(".v"), c = getComputedStyle(v).color;
+        tl.fromTo(v, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" }, "-=0.1")
+          .fromTo(row, { boxShadow: "inset 0px 0 0 0 " + c }, { boxShadow: "inset 3px 0 0 0 " + c, duration: 0.3 }, "<");
       });
     });
     document.fonts.ready.then(function () { ScrollTrigger.refresh(); });

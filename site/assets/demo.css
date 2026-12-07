@@ -134,7 +134,7 @@
 .ag-block--broken { border: 2px dashed var(--text); }
 .ag-block--broken + .ag-block::before { border-left-style: dashed; border-left-color: var(--text); }
 .ag-block--removed { border-style: dashed; }
-.ag-block--removed > :not(.ag-flag) { opacity: .5; }
+.ag-block--removed > :not(.ag-flag), .ag-block--removed > :not(.ag-flag) * { color: var(--muted); filter: grayscale(1); }
 .ag-block--removed .ag-flag { color: var(--text); }
 
 /* ---------- 3. Results ---------- */

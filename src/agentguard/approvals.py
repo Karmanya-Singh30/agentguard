@@ -22,11 +22,11 @@ UTC = dt.UTC
 
 
 def bound_hash(call: ToolCall, token: str, pub: PublicKey,
-               identity: ToolIdentity | None = None, resolve: bool = False) -> str:
+               identity: ToolIdentity | None = None, resolve: bool = False, flat: dict | None = None) -> str:
     """sha256 over canonical JSON of (tool identity, flattened args, revocation ids). May raise.
     `resolve` must equal `Rules.resolve_paths`: the hash binds the args that actually run (REVIEW-3 M1)."""
     ident = [identity.server_id, identity.tool_name, identity.description_hash] if identity else None
-    obj = {"tool": call.tool, "ident": ident, "args": flatten(call.args, resolve),
+    obj = {"tool": call.tool, "ident": ident, "args": flatten(call.args, resolve) if flat is None else flat,
            "rids": tokens.revocation_ids(token, pub)}
     return hashlib.sha256(canon(obj)).hexdigest()
 
@@ -107,14 +107,16 @@ class Approvals:
     def consume_info(self, call: ToolCall, token: str, pub: PublicKey, state: State,
                      now: dt.datetime | None = None, identity: ToolIdentity | None = None,
                      audience: str | None = None, max_lifetime: dt.timedelta | None = None,
-                     resolve_paths: bool = False) -> tuple[str, str] | None:
+                     resolve_paths: bool = False, flat: dict | None = None) -> tuple[str, str] | None:
         """(approval id, approver) once per approval, and only if everything still holds at execution time."""
         try:
-            bound = bound_hash(call, token, pub, identity, resolve_paths)
+            if flat is None:  # evaluate() passes the args it will run: paths are resolved once
+                flat = flatten(call.args, resolve_paths)
+            bound = bound_hash(call, token, pub, identity, flat=flat)
             rids = tokens.revocation_ids(token, pub)
             if state.is_revoked(rids):
                 return None
-            if not tokens.verify(token, pub, call.tool, flatten(call.args, resolve_paths),
+            if not tokens.verify(token, pub, call.tool, flat,
                                  now or dt.datetime.now(UTC), audience, max_lifetime):
                 return None
             t = _ts(now)

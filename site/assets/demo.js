@@ -377,7 +377,7 @@
         ]),
         h("p", { text: "Paired bootstrap: taint minus baseline " + B.adaptive_minus_s4.diff + " [" + B.adaptive_minus_s4.ci95.join(", ") +
           "]; taint minus egress budget +" + B.adaptive_minus_egress.diff + " [" + B.adaptive_minus_egress.ci95.join(", ") + "] (positive means taint let more attacks through)." }),
-        h("p", { class: "ag-withdrawn", text: "Earlier, more favourable numbers were withdrawn. A previous table showed taint at 0.4554; it came from a benign set with no whole-document forwards and a scorer that read only body/data fields. Once legitimate whole-document forwards count as benign, the threshold needed to stay within the interruption budget is higher than what the attacks copy per call." })
+        h("p", { class: "ag-withdrawn", text: "Earlier, more favourable numbers were withdrawn. A previous table showed taint at 0.4554; it came from a benign set with no whole-document forwards and a scorer that read only body/data fields. Once legitimate whole-document forwards count as benign, the threshold needed to stay within the interruption budget is higher than what most attacks copy in total." })
       ]),
       table("Attack success (at least 50% of the document leaked), M4 test split, " + base[a].n + " attack traces", ["Method (on top of S4)", "Attack success [95% CI]", "Benign interrupted"],
         m4rows.map(function (k) {
@@ -393,7 +393,7 @@
           })));
         })),
       h("p", { class: "ag-note", text: "Thresholds were calibrated on the train split only (taint " + d.m4.thresholds.adaptive_taint + " shingles, egress cap " +
-        d.m4.thresholds.static_egress_budget + " characters). Obfuscated (reversed-text) exfiltration is not caught by the taint scorer at all, and slow-drip attacks leak before any threshold trips. The scorer is a hand-built copy detector with one threshold, not a learned model." })
+        d.m4.thresholds.static_egress_budget + " characters). Obfuscated (reversed-text) exfiltration is not caught by the taint scorer at all, and slow-drip attacks succeed (1.0) at the calibrated threshold. The scorer is a hand-built copy detector with one threshold, not a learned model." })
     ]));
 
     // AgentDojo

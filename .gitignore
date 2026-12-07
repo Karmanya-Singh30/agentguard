@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 .venv/
 .env
@@ -11,9 +11,3 @@ dist/
 node_modules/
 keys/
 *.pem
-
-# local agent/workflow state (not part of the published project)
-CLAUDE.md
-PROGRESS.md
-docs/HANDOFF.md
-.playwright-mcp/

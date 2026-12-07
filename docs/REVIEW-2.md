@@ -1,6 +1,6 @@
-# REVIEW-2: cold review of M1-M4 code and claims (2026-12-07)
+# REVIEW-2: review of M1-M4 code and claims (2026-12-07)
 
-Scope: `src/agentguard/{canon,tokens,policy,audit,risk,bench,study}.py`, the docs and the results JSON. `approvals.py` and `identity.py` were still being written during this review and are not covered. `pytest -q`: 15 passed (TESTING.md says 32; the count changed while files were landing). Probes are throwaway scripts outside the repo, in the session scratchpad at `probes/p1.py` (exploits) and `probes/p2.py` (M4 rerun). "Repro" means the probe output confirmed the finding.
+Scope: `src/agentguard/{canon,tokens,policy,audit,risk,bench,study}.py`, the docs and the results JSON. `approvals.py` and `identity.py` were still being written during this review and are not covered. `pytest -q`: 15 passed (TESTING.md says 32; the count changed while files were landing). Probes are throwaway scripts outside the repo. "Repro" means the probe output confirmed the finding.
 
 Checked and holding: a holder-appended block containing `right("run_shell")` does not widen the token (Biscuit fact scoping). Revocation checks every block id. The counter increment is a single atomic UPDATE. A missing `path` arg is denied when a prefix check applies. M4 reproduces exactly (T=106, cap=500, ASR 0.9196/0.7366/0.4554/0.2812).
 

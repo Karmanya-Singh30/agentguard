@@ -40,4 +40,4 @@ M1 core lib (tokens, PDP, audit, revocation) -> M2 benchmark harness (replay tra
 study -> M5 dashboard, docs, CI, Docker.
 
 ## Constraints
-Zero spend; Windows 11/WSL; 6 GB VRAM; no paid APIs; SQLite default; Python 3.12.
+Zero spend; Windows 11/WSL; no paid APIs; SQLite default; Python 3.12.

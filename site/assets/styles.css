@@ -333,6 +333,7 @@ h2 { font-size: clamp(1.8rem, 1.2rem + 2.4vw, 3rem); letter-spacing: -0.025em; }
   box-shadow: 0 1px 0 0 color-mix(in srgb, var(--text) 8%, transparent) inset, 0 24px 60px -32px #000;
 }
 .trace__row .v { transform-origin: right center; }
+.step pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* footer */
 .foot { border-top: 1px solid var(--line); padding-block: var(--space-12); color: var(--muted); font-size: .9375rem; }

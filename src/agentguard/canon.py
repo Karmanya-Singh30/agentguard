@@ -23,8 +23,8 @@ def _clean_str(s: str) -> str:
     s = unicodedata.normalize("NFKC", s)  # folds fullwidth/compat forms (e.g. U+FF0F -> '/')
     if len(s) > MAX_STR:
         raise Unrepresentable("string too long")
-    if any(ord(c) < 32 or ord(c) == 127 for c in s):
-        raise Unrepresentable("control character")
+    if any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in s):
+        raise Unrepresentable("control or surrogate character")
     return s
 
 
@@ -47,12 +47,16 @@ def flatten(args: dict, resolve: bool = False, _prefix: str = "", _depth: int = 
     if _depth > MAX_DEPTH:
         raise Unrepresentable("too deep")
     out: dict[str, str | int | bool] = {}
+    seen: set[str] = set()
     for k, v in args.items():
         if not isinstance(k, str):
             raise Unrepresentable("non-string key")
         k = _clean_str(k)
         if "." in k:
             raise Unrepresentable("'.' in key")
+        if k in seen:  # distinct raw keys that normalise to one would silently overwrite
+            raise Unrepresentable("key collision")
+        seen.add(k)
         key = _prefix + k
         if isinstance(v, dict):
             sub = flatten(v, resolve, key + ".", _depth + 1)

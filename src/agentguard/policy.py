@@ -120,10 +120,6 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
         flat = flatten(call.args, rules.resolve_paths)
     except Unrepresentable as e:
         return Verdict(Decision.DENY, f"unrepresentable args: {e}", {})
-    if registry is not None:  # tool-identity pinning (ADR-010); duck-typed: check(identity)->(Decision, str)
-        d, why = registry.check(identity)
-        if d != Decision.ALLOW:
-            return Verdict(Decision.DENY, f"tool identity: {why}", flat)
     try:
         rids = tokens.revocation_ids(token, pub)
     except Exception:  # noqa: BLE001 - fail closed on any token error
@@ -135,6 +131,12 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
         return Verdict(Decision.DENY, "undeclared argument", flat)
     if not tokens.verify(token, pub, call.tool, flat, now, rules.audience, rules.max_token_lifetime):
         return Verdict(Decision.DENY, "token does not authorize call", flat)
+    if registry is not None:  # tool-identity pinning (ADR-010), after the token so a bad one cannot pin
+        if identity is None or identity.qualified != call.tool:
+            return Verdict(Decision.DENY, "tool identity: does not name the called tool", flat)
+        d, why = registry.check(identity)
+        if d != Decision.ALLOW:
+            return Verdict(Decision.DENY, f"tool identity: {why}", flat)
     layers = [Decision.ALLOW]
     if call.tool in rules.approve_tools or (rules.approve_shell and is_shell_like(call.tool)):
         layers.append(Decision.APPROVE)
@@ -150,11 +152,11 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
     appr = None
     if final == Decision.APPROVE:
         if approvals is None:  # default deny; APPROVE spends no budget (REVIEW-3 M2)
-            return Verdict(final, "restricted by rule/risk", flat, _binding(call, token, pub, identity, rules))
+            return Verdict(final, "restricted by rule/risk", flat, _binding(call, token, pub, identity, flat))
         appr = approvals.consume_info(call, token, pub, state, now, identity, rules.audience,
-                                      rules.max_token_lifetime, rules.resolve_paths)
+                                      rules.max_token_lifetime, rules.resolve_paths, flat=flat)
         if appr is None:
-            return Verdict(final, "restricted by rule/risk", flat, _binding(call, token, pub, identity, rules))
+            return Verdict(final, "restricted by rule/risk", flat, _binding(call, token, pub, identity, flat))
         undo.append(lambda: approvals.restore(appr[0]))
     if budget:  # budget is spent once, only on a call that is going to run
         if not state.consume(rids[0], rules.max_calls):
@@ -165,12 +167,16 @@ def _core(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Rules
     return Verdict(final, "ok", flat)
 
 
-def _binding(call, token, pub, identity, rules) -> str:
+def _binding(call, token, pub, identity, flat) -> str:
     from .approvals import bound_hash  # local: approvals imports this module
     try:
-        return bound_hash(call, token, pub, identity, rules.resolve_paths)
+        return bound_hash(call, token, pub, identity, flat=flat)
     except Exception:  # noqa: BLE001
         return ""
+
+
+def _loggable(s: object) -> str:
+    return str(s).encode("utf-8", "backslashreplace").decode()  # lone surrogates must not stop the record
 
 
 _PUBLIC = {Decision.ALLOW: "ok", Decision.APPROVE: "approval required", Decision.DENY: "denied"}
@@ -203,8 +209,8 @@ def evaluate(call: ToolCall, token: str, pub: PublicKey, state: State, rules: Ru
     v = Verdict(v.decision, _PUBLIC[v.decision], args, v.binding)
     if audit is not None:
         try:
-            audit.append({"type": "decision", "tool": call.tool, "decision": v.decision.name,
-                          "reason": detail, "args_sha256": ah})
+            audit.append({"type": "decision", "tool": _loggable(call.tool), "decision": v.decision.name,
+                          "reason": _loggable(detail), "args_sha256": ah})
         except Exception:  # noqa: BLE001
             rollback()  # the approval/budget was not delivered as an ALLOW: give it back
             return Verdict(Decision.DENY, _PUBLIC[Decision.DENY], {})
