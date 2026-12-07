@@ -131,3 +131,49 @@ def test_path_prefix_on_a_non_path_key_is_refused(env):
     iss, _st, tok, _key, _p = env
     with pytest.raises(ValueError):
         tokens.attenuate(tok, iss.public_key, arg_prefix=("source", "/work/"))
+
+
+@pytest.mark.parametrize("every", [1, 2])
+def test_recovery_after_a_crash_before_the_checkpoint_stays_verifiable(env, every):
+    _iss, _st, _tok, key, p = env
+    lg = audit.AuditLog(p, key, every=every)
+    lg.key = None  # "crash": the record lands, its checkpoint never does
+    for i in range(every):
+        lg.append({"i": i})
+    lg = audit.AuditLog(p, key, every=every, recover=True)
+    lg.append({"i": "after"})
+    lg.checkpoint()
+    assert audit.verify(p, key.public_key()) == (True, "ok")
+
+
+def test_duplicate_json_key_is_rejected(env):
+    _iss, _st, _tok, key, p = env
+    lg = audit.AuditLog(p, key)
+    lg.append({"decision": "DENY"})
+    lg.checkpoint()
+    p.write_bytes(p.read_bytes().replace(b'"rec":{"decision"', b'"rec":{"decision":"ALLOW"},"rec":{"decision"'))
+    assert audit.verify(p, key.public_key())[0] is False
+
+
+def test_unused_log_reopens_and_odd_keys_stay_verifiable(env):
+    _iss, _st, _tok, key, p = env
+    audit.AuditLog(p, key)
+    lg = audit.AuditLog(p, key)
+    lg.append({2: "b", 10: "a"})
+    lg.checkpoint()
+    assert audit.verify(p, key.public_key()) == (True, "ok")
+
+
+def test_huge_integer_is_denied_not_raised(env):
+    iss, st, _tok, key, p = env
+    lg = audit.AuditLog(p, key)
+    v = evaluate(ToolCall("read_file", {"n": 10**5000}), "garbage", iss.public_key, st, audit=lg)
+    assert v.decision == Decision.DENY and lg.seq == 2
+
+
+@pytest.mark.parametrize("prefix", ["C:/work/", "work/", "file:///work/"])
+def test_other_path_shaped_prefixes_on_non_path_keys_are_refused(env, prefix):
+    iss, _st, tok, _key, _p = env
+    with pytest.raises(ValueError):
+        tokens.attenuate(tok, iss.public_key, arg_prefix=("source", prefix))
+    tokens.attenuate(tok, iss.public_key, arg_prefix=("url", "https://example.com/"))

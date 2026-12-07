@@ -129,7 +129,7 @@ A static demo site lives in [site/](site/) (plain HTML/CSS/JS, no build; GSAP an
 ## Docs
 [PROJECT.md](PROJECT.md) · [DECISIONS.md](DECISIONS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md) · [docs/SECURITY.md](docs/SECURITY.md) ·
-[docs/TESTING.md](docs/TESTING.md) · [docs/REPORT.md](docs/REPORT.md) (draft technical report) ·
+[docs/TESTING.md](docs/TESTING.md) · [docs/REPORT.md](docs/REPORT.md) (final project report) ·
 [docs/LICENSES.md](docs/LICENSES.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 Reproduce benchmarks: `python -m agentguard.bench`, then `python -m agentguard.study` and

@@ -109,12 +109,14 @@ Run a larger AgentDojo / ASB evaluation with non-oracle policies (ADR-005); MCP 
 tokens; adaptive attackers against the scorer (including obfuscation and denial-feedback leaks); external security review.
 
 ## 6. Verification status (2026-12-07)
-- 69 tests and ruff pass locally; CI runs both on Ubuntu and Windows.
+- 77 tests and ruff (`src`, `tests`) pass locally; CI runs both on Ubuntu and Windows.
 - Four internal review rounds (`docs/REVIEW-1.md` to `REVIEW-3.md`, ADR-018). The last one found four serious defects
   that the earlier three missed: a crafted tool name could make the audit log unreadable; a log with unsigned or forged
   content could verify or be adopted by the writer; a failed audit write did not stop later appends; and tool-identity
   pinning did not check that the identity named the called tool. All four have fixes and regression tests
-  (`tests/test_hardening.py`). The fixes themselves have had no independent review.
+  (`tests/test_hardening.py`). A separate review of those fixes then found six more defects, including a crash-recovery
+  path that left the log permanently unverifiable; five are fixed with tests and one (a record may say ALLOW after a
+  failed fsync) is a documented limit. That second round of fixes has not been independently reviewed.
 - Demo site checked in Chromium at desktop, tablet and phone widths; not in Firefox, Safari, on a real phone or with a
   screen reader.
 - Not done: external security audit, Docker build, multi-process audit writers, a real-agent evaluation beyond the small
@@ -122,4 +124,4 @@ tokens; adaptive attackers against the scorer (including obfuscation and denial-
 
 ## References
 Only items listed in `docs/research/literature.md` and `competitors.md` are referenced above; see their source registers
-for URLs and confidence levels. No additional citations are made in this draft.
+for URLs and confidence levels. No additional citations are made in this report.

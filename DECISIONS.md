@@ -121,3 +121,8 @@ Status of REVIEW-1 items previously marked resolved, stated honestly:
 - Approvals are checked against the same flattened args the call runs with (paths resolved once).
 - Keys that collide after NFKC and surrogate characters are rejected; `attenuate` refuses a path prefix on a key that
   does not get `..` rejection.
+- A second review of these fixes found six further defects, fixed the same day: `recover=True` now signs at once (it
+  could leave the log permanently unverifiable); records must be in canonical form (a duplicate JSON key could change a
+  record and still verify); an unused header-only log reopens; integers outside 64 bits are denied (they made
+  `evaluate` raise); the prefix guard covers drive-letter, relative and `file:` prefixes. Left as a limit: the fsync
+  residual above. These last fixes have regression tests but no further independent review.

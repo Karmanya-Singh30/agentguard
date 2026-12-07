@@ -64,6 +64,8 @@ def flatten(args: dict, resolve: bool = False, _prefix: str = "", _depth: int = 
                 raise Unrepresentable("key collision")
             out.update(sub)
         elif isinstance(v, bool | int):
+            if not -(2**63) <= v < 2**63:  # Biscuit integers are 64-bit; huge ints also break repr()
+                raise Unrepresentable(f"integer out of range for {key}")
             out[key] = v
         elif isinstance(v, float):
             if not math.isfinite(v):

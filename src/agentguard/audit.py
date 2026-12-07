@@ -43,10 +43,14 @@ class AuditLog:
         self.path, self.key, self.every = Path(path), key, every
         self.seq, self.head, self.since, self.broken = 0, GENESIS, 0, False
         if self.path.exists() and self.path.stat().st_size > 0:
-            ok, why, state = _scan(self.path, key.public_key(), None, recover, every)
+            # a header with nothing after it is a log that was opened and never used: nothing to adopt
+            unused = self.path.read_bytes().count(b"\n") == 1
+            ok, why, state = _scan(self.path, key.public_key(), None, recover or unused, every)
             if not ok:
                 raise ValueError(f"refusing to append to audit log: {why}")
             self.seq, self.head, self.since, self.log_id = state
+            if self.since:  # recovering: sign now, or the next append can exceed `every` for good
+                self.checkpoint()
         else:
             self.log_id = uuid.uuid4().hex
             self._write({"type": "header", "log_id": self.log_id, "every": every})
@@ -54,6 +58,7 @@ class AuditLog:
     def _write(self, rec: dict) -> None:
         if self.broken:
             raise RuntimeError("audit log is latched after a failed write; reopen it to continue")
+        rec = json.loads(canon(rec))  # hash what a reader will parse (e.g. int keys become strings)
         h = _h(self.head, self.seq, rec)
         line = canon({"seq": self.seq, "prev": self.head, "rec": rec, "hash": h})  # encoding errors: no I/O yet
         try:
@@ -100,6 +105,8 @@ def _scan(path: str | Path, pub: Ed25519PublicKey, anchored_head: str | None, al
             e = json.loads(line)
             if set(e) != {"seq", "prev", "rec", "hash"}:
                 return False, f"unexpected fields at {seq}", None
+            if line.removesuffix(b"\r") != canon(e):  # json.loads keeps the last duplicate key: one spelling only
+                return False, f"non-canonical record at {seq}", None
             r = e["rec"]
             if e["seq"] != seq or e["prev"] != prev:
                 return False, f"chain break at {seq}", None

@@ -73,7 +73,8 @@ def attenuate(token: str, public_key: PublicKey, *, tools: list[str] | None = No
     ex_par = {f"x{i}": t for i, t in enumerate(ex)}
     if arg_prefix is not None:
         k, pre = arg_prefix
-        if pre.startswith(("/", "\\")) and not _is_path_key(k):  # '..' is only rejected for path-like keys
+        url = "://" in pre and not pre.lower().startswith("file:")
+        if ("/" in pre or "\\" in pre) and not url and not _is_path_key(k):  # '..' is only rejected for path keys
             raise ValueError(f"path prefix on {k!r}: use a key ending in one of {PATH_SUFFIXES}")
         blk.merge(BlockBuilder(f"check if {ex_src}arg({{k}}, $v), $v.starts_with({{p}});",
                                {"k": k, "p": pre, **ex_par}))

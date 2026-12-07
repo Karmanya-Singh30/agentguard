@@ -14,5 +14,6 @@ Threat model: see ARCHITECTURE.md. Honest residual limits (as implemented, M1-M4
 - No external security audit; not production-ready.
 - Approvals (ADR-017): the approval is bound to the canonical (resolved, when `resolve_paths`) args that run; `Verdict.binding` on APPROVE is the hash to pass as `Approvals.request(bound=)`. An identity or `resolve_paths` mismatch between `request` and `evaluate` never matches (call stays APPROVE). `request` needs `requester`; `resolve` rejects an equal approver id, but any code holding the `Approvals` handle can still pick any other id: keep `resolve` on the human side of the trust boundary (no approver signing yet). Budget is spent only when a call is ALLOWed; if the write-ahead audit fails, the consumed approval and budget unit are restored. Path resolution remains a TOCTOU at execution time. DENY verdicts carry empty args.
 - Audit writer (ADR-018): reopening refuses an unsigned tail; call `checkpoint()` before exit. `recover=True` signs up to
-  `every` records nobody had signed, so use it only after a crash you can account for. `..` is rejected only for path-like
-  argument names.
+  `every` records nobody had signed, so use it only after a crash you can account for. A half-written last line is not
+  repaired, even with `recover=True`: set the file aside and start a new one. `..` is rejected only for path-like
+  argument names; `attenuate` refuses a prefix containing a slash on any other name, except non-`file:` URLs.
