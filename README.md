@@ -92,17 +92,9 @@ sets out to disguise a command can get past them.
 
 ## How the Claude Code guard works
 
-```mermaid
-flowchart LR
-    A[Claude Code<br/>wants to run a tool] --> B[PreToolUse hook<br/>agentguard]
-    B --> C{Rules in<br/>policy.toml}
-    C --> D[(Signed,<br/>hash-chained log)]
-    D --> E{Mode}
-    E -->|watch| F[Claude Code decides as usual]
-    E -->|on, no rule matched| F
-    E -->|on, ask rule| G[You approve or refuse]
-    E -->|on, deny rule| H[Call is stopped]
-```
+![Architecture: Claude Code's tool call goes to the hook, the rules and one decision function, which allows, asks or denies and writes every decision to a signed log](docs/images/architecture.png)
+
+In watch mode every call is recorded and none is blocked. The capability token at the top is the library's way into the same decision function; the Claude Code hook uses the rules.
 
 It only ever tightens: it never approves anything Claude Code would have asked you about.
 
